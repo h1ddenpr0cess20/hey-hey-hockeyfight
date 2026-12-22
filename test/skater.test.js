@@ -9,7 +9,7 @@ globalThis.Worker = class extends Idle { constructor() { super(); made.push(this
 const { createSkater, link, pairOf, unlink } = await import('../src/skater.js');
 
 function man() {
-  const s = createSkater(GFX), w = made.at(-1);
+  const s = createSkater(GFX, {}), w = made.at(-1);
   s.skeleton = { pivots: [] };
   const poses = () => w.asked.filter((m) => m.op === 'pose');
   /** His thread is done with the last pose it was asked for. */
@@ -20,8 +20,9 @@ function man() {
 const at = (x) => [x, 0, 0, 0, 0];
 
 test('two posed together are shown together', () => {
-  const a = man(), b = man(), pair = pairOf();
+  const a = man(), b = man();
   link(a.s, b.s);
+  const pair = pairOf();
   a.s.pose({}, at(1), { pair }); b.s.pose({}, at(2), { pair, first: false });
   a.answer();
   assert.notEqual(a.s.stood.root[0], 1);
@@ -43,8 +44,9 @@ test('a man left waiting for the other half when a fight ends is not stuck there
 });
 
 test('the half of a pose that comes in after the next fight has begun is nobody’s to wait for', () => {
-  const a = man(), b = man(), c = man(), pair = pairOf();
+  const a = man(), b = man(), c = man();
   link(a.s, b.s);
+  const pair = pairOf();
   a.s.pose({}, at(1), { pair }); b.s.pose({}, at(2), { pair, first: false });
   unlink(a.s, b.s); link(a.s, c.s);
   a.answer();
