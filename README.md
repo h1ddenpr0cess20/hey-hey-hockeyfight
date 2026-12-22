@@ -91,7 +91,7 @@ npm test
 npm run build
 ```
 
-- `npm test` runs the unit tests: the cast and the save, the rules of a fight, whole fights headless, and keeping two bodies out of each other.
+- `npm test` runs the unit tests: the cast and the save, the rules of a fight, whole fights headless, posing two men together, and keeping two bodies out of each other.
 - `node tools/sim.mjs random random 300 veteran` fights computer-controlled fights headless and reports how they went.
 - `node tools/portraits.mjs` takes the cast's portraits again, from a running dev server.
 - `node tools/bake-crowd.mjs` bakes the crowd's movements again.

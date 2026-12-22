@@ -221,7 +221,7 @@ async function pose({ state, freeze, root, bend, aim, down, clock, foe, pair, ba
     for (const name of ['position', 'normal']) { const a = m.geometry.getAttribute(name).array; all.set(a, o); o += a.length; }
   }
   const body = player.group.children[0], held = player.stick;
-  postMessage({ op: 'posed', version, points: out, matrices: player.skeleton.matrices.slice(), root, pair: Boolean(pair), body: [body.position.y, body.scale.x], stick: held && held.group.visible ? held.group.matrix.elements.slice() : null }, [out]);
+  postMessage({ op: 'posed', version, points: out, matrices: player.skeleton.matrices.slice(), root, pair: pair?.turn ?? 0, body: [body.position.y, body.scale.x], stick: held && held.group.visible ? held.group.matrix.elements.slice() : null }, [out]);
 }
 
 /** As he was built, gloves and stick and all: for the next fight. */
