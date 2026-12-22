@@ -12,6 +12,7 @@ const HELMET = /^(shell|chin|ear |visor|cage|face|screws|decal|emblem|helmet|num
 /** Where the ice is drawn in the order of see-through things: what is under it goes before, what is on it after. */
 export const ICE_ORDER = -50;
 
+let turns = 0;
 export function createSkater(GFX, { who = 'player', design = {}, twig = null }) {
   const worker = new Worker(new URL('./skater.worker.js', import.meta.url), { type: 'module' });
   const group = new GFX.Group(), body = new GFX.Group(), mirror = new GFX.Group(), under = new GFX.Group(), wood = new GFX.Group(), glint = new GFX.Group();
@@ -19,7 +20,7 @@ export function createSkater(GFX, { who = 'player', design = {}, twig = null }) 
   mirror.scale.y = -1;
   for (const g of [wood, glint]) g.matrixAutoUpdate = false;
   const textures = new Map(), materials = new Map(), meshes = new Map();
-  let order = [], version = -1, busy = true, back = null, want = null, freeze = false, using = null, mate = null, settle = null, fail = null, face = null, skin = null, clean = null;
+  let order = [], version = -1, busy = true, back = null, want = null, freeze = false, using = null, mate = null, since = 0, heldAt = 0, settle = null, fail = null, face = null, skin = null, clean = null;
   const v = new GFX.Vector3(), tilt = new GFX.Euler();
 
   function texture({ id, image, set, repeat }) {
@@ -139,9 +140,10 @@ export function createSkater(GFX, { who = 'player', design = {}, twig = null }) 
   /** One of two: neither is shown till both can be, or they would be a frame apart. */
   function posed(d) {
     busy = false;
-    if (!d.pair || !mate) { shown(d); return; }
-    api.held = d;
-    if (mate.held) { const e = mate.held; api.held = mate.held = null; shown(d); mate.shown(e); }
+    // (One from before they were put together is nobody's half.)
+    if (!d.pair || !mate || d.pair <= since) { shown(d); return; }
+    api.held = d; heldAt = performance.now();
+    if (mate.held) { mate.settle(); api.settle(); }
   }
   function shown(d) {
     if (d.version === version) {
@@ -180,7 +182,7 @@ export function createSkater(GFX, { who = 'player', design = {}, twig = null }) 
     else if (data.op === 'built') { ({ face } = data); Object.assign(api, { skeleton: data.skeleton, height: data.height, girth: data.girth, clips: data.clips }); change(data); busy = false; settle(api); }
     else if (data.op === 'changed') change(data);
     else if (data.op === 'posed') posed(data);
-    else if (data.op === 'failed') { console.error(`hockeyfight: a skater fell over: ${data.message}`); busy = false; fail(new Error(data.message)); }
+    else if (data.op === 'failed') { console.error(`hockeyfight: a skater fell over: ${data.message}`); busy = false; mate?.settle(); fail(new Error(data.message)); }
   };
   worker.onerror = (e) => fail(new Error(e.message || 'the skater\'s thread would not start'));
 
@@ -212,10 +214,14 @@ export function createSkater(GFX, { who = 'player', design = {}, twig = null }) 
     send,
     /** Whether he has nothing to do but his half of `pair`. */
     free: (pair) => pair.going || (!busy && !api.held && want?.pair === pair),
-    group, mirror, down: false, stood: null, held: null, shown, shed: null,
+    /** Shows what he was keeping back for the other's half, if anything: he is not to wait for it any more. */
+    settle() { const d = api.held; api.held = null; if (d) shown(d); },
+    group, mirror, down: false, stood: null, held: null, shed: null,
     /** Asks for a pose: `state` as the engine's, `root` where he is ([x, z, yaw, lean ahead, lean to his left]), `bend` the same two from the waist, `foe` whom he is up against (a skater), to be kept out of, `aim`: his fists go to him; `down`: he is on the ice, or going there; `pair`: his half of a pose for two (pairOf). `cut`: what comes next is mixed from how he is now. */
     pose(state, root, { foe = null, pair = null, first = true, aim = false, cut = false, bend = null, down = false, clock = 0 } = {}) {
       freeze ||= cut;
+      // (Whatever became of the other half, nobody stands about for it.)
+      if (api.held && performance.now() - heldAt > 700) api.settle();
       api.down = down;
       want = { state, root, bend, aim, down, clock, pair, first, foe: foe?.stood ?? null };
       send();
@@ -230,7 +236,7 @@ export function createSkater(GFX, { who = 'player', design = {}, twig = null }) 
       return out.applyEuler(tilt.set(s.root[3] ?? 0, s.root[2], -(s.root[4] ?? 0), 'YXZ')).add(v.set(s.root[0], 0, s.root[1]));
     },
     /** Whom he is fighting: their threads talk to each other from here on. */
-    link(other, port) { mate = other; if (port) worker.postMessage({ op: 'link', port }, [port]); },
+    link(other, port) { mate = other; since = turns; api.settle(); if (port) worker.postMessage({ op: 'link', port }, [port]); },
     drop() { worker.postMessage({ op: 'drop' }); },
     helmet() { worker.postMessage({ op: 'helmet' }); },
     /** Everything back on, for the next fight. */
@@ -254,6 +260,5 @@ export function createSkater(GFX, { who = 'player', design = {}, twig = null }) 
 /** Lets two skaters pose together. */
 export function link(a, b) { const { port1, port2 } = new MessageChannel(); a.link(b, port1); b.link(a, port2); }
 export function unlink(a, b) { for (const s of [a, b]) s.link(null); }
-let turns = 0;
 /** One pose for the two of them: hand it to both, the one of them as `first`. */
 export const pairOf = () => ({ turn: ++turns, going: false });
