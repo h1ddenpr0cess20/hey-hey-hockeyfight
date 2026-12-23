@@ -128,9 +128,9 @@ function face() {
 /** How big around he is, in what he has on. */
 function measure() {
   player.pose({ clip: 'idle', t: 0, time: 0 });
-  const clothes = [], steel = [];
-  player.group.traverse((o) => { const list = !o.isMesh ? null : /^(jersey|pants|socks|undershirt)$|leg pad|knee/.test(o.name) ? clothes : o.name === 'skate steel' ? steel : null; if (list) { const p = o.geometry.getAttribute('position').array; for (let i = 0; i < p.length; i++) list.push(p[i]); } });
-  return girthOf(player.skeleton, clothes, steel);
+  const clothes = [], steel = [], pads = [];
+  player.group.traverse((o) => { const list = !o.isMesh ? null : /^(jersey|pants|undershirt)$/.test(o.name) ? clothes : /^socks$|leg pad|knee/.test(o.name) ? pads : o.name === 'skate steel' ? steel : null; if (list) { const p = o.geometry.getAttribute('position').array; for (let i = 0; i < p.length; i++) list.push(p[i]); } });
+  return girthOf(player.skeleton, clothes, steel, pads);
 }
 
 function takeStick() {

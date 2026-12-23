@@ -69,3 +69,12 @@ test('how big around he is, from what he has on', () => {
   for (const r of g.trunk) assert.ok(r.r > 0.1 && r.r < 0.16, `${r.bone}: ${r.r}`);
   assert.ok(Math.abs(g.blades.L[0][0] - 0.13) < 1e-6 && Math.abs(g.blades.R[0][0] + 0.13) < 1e-6);
 });
+
+test('a goalie’s leg pads, up in front of his belt, are on his legs and not his belly', () => {
+  const s = man(), clothes = [], pads = [];
+  for (let y = 0.9; y < 1.45; y += 0.02) for (let k = 0; k < 24; k++) clothes.push(Math.sin(k / 24 * 2 * Math.PI) * 0.17, y, Math.cos(k / 24 * 2 * Math.PI) * 0.13);
+  for (const m of [-1, 1]) for (let y = 0.15; y < 1.15; y += 0.01) for (const x of [0.05, 0.1, 0.15]) pads.push(m * x, y, y > 0.9 ? 0.5 : 0.14);
+  const bare = girthOf(s, new Float32Array(clothes), []), g = girthOf(s, new Float32Array(clothes), [], new Float32Array(pads));
+  assert.deepEqual(g.trunk, bare.trunk);
+  assert.ok(g.shin > 0.12, `his shin: ${g.shin}`);
+});

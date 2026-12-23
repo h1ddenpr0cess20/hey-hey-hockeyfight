@@ -22,18 +22,19 @@ const LIMBS = [['arm', 'fore'], ['fore', 'hand'], ['thigh', 'shin'], ['shin', 'f
 
 /**
  * How big around he is: `skeleton` ({ index, pivots, matrices }) as he stands, arms down, and `clothes`, the points of all he
- * has on as they are then (flat x, y, z). `steel` the same of his blades.
+ * has on as they are then (flat x, y, z). `steel` the same of his blades, and `pads` of what is on his legs alone: a goalie's
+ * come up in front of him as high as his belt, and are no part of his belly.
  */
-export function girthOf(skeleton, clothes, steel) {
+export function girthOf(skeleton, clothes, steel, pads = []) {
   const { index, pivots, matrices: M } = skeleton, id = (n) => index.get(n), at = (n) => through(M, id(n), pivots[id(n)]);
   const hips = pivots[id('hips')], arm = pivots[id('armL')], shoulder = Math.abs(arm[0]), limbs = ['L', 'R'].flatMap((S) => LIMBS.map(([a, b]) => ({ key: a, a: at(a + S), b: at(b + S), far: [] })));
   const rows = ROWS.map(([h, bone]) => ({ bone, y: hips[1] + (arm[1] - hips[1]) * h, wide: [], deep: [], behind: [] })), tall = (arm[1] - hips[1]) * 0.12;
-  for (let i = 0; i < clothes.length; i += 3) {
-    const p = [clothes[i], clothes[i + 1], clothes[i + 2]];
+  for (const [list, legs] of [[clothes, false], [pads, true]]) for (let i = 0; i < list.length; i += 3) {
+    const p = [list[i], list[i + 1], list[i + 2]];
     let best = null, least = 1e9;
-    for (const l of limbs) { const d = sub(l.b, l.a), t = dot(sub(p, l.a), d) / dot(d, d); if (t < 0.12 || t > 0.95) continue; const r = size(sub(p, add(l.a, d, t))); if (r < least) { least = r; best = l; } }
+    for (const l of limbs) { if (legs && l.key !== 'thigh' && l.key !== 'shin') continue; const d = sub(l.b, l.a), t = dot(sub(p, l.a), d) / dot(d, d); if (t < 0.12 || t > 0.95) continue; const r = size(sub(p, add(l.a, d, t))); if (r < least) { least = r; best = l; } }
     if (best && least < 0.17) best.far.push(least);
-    for (const r of rows) { const q = back(M, id(r.bone), p); if (Math.abs(q[1] - r.y) > tall || Math.abs(q[0]) > shoulder * 1.02) continue; const z = q[2] - hips[2]; if (Math.abs(q[0]) < 0.09) (z > 0 ? r.deep : r.behind).push(Math.abs(z)); r.wide.push(Math.abs(q[0])); }
+    if (!legs) for (const r of rows) { const q = back(M, id(r.bone), p); if (Math.abs(q[1] - r.y) > tall || Math.abs(q[0]) > shoulder * 1.02) continue; const z = q[2] - hips[2]; if (Math.abs(q[0]) < 0.09) (z > 0 ? r.deep : r.behind).push(Math.abs(z)); r.wide.push(Math.abs(q[0])); }
   }
   const most = (list, share, or) => (list.length < 8 ? or : list.sort((a, b) => a - b)[Math.floor((list.length - 1) * share)]);
   const thick = (key, share, or) => most(limbs.filter((l) => l.key === key).flatMap((l) => l.far), share, or);
