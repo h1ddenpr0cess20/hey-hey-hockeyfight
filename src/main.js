@@ -13,6 +13,7 @@ import * as GFX from 'madness-engine/gfx';
 import { createStage } from 'madness-engine/stage';
 
 import { createBarn } from './barn.js';
+import { createPace } from './pace.js';
 import { createBody } from './body.js';
 import { FIGHT_VIEW, createCamera } from './camera.js';
 import { CAST, TEAM_COLORS, castById, isUnlocked } from './cast.js';
@@ -511,11 +512,10 @@ front.show(castById(save.fighter));
 sound.music('menu');
 open(S.titleScreen(game));
 {
-  let last = null, due = 0;
+  const pace = createPace();
+  let last = null;
   stage.renderer.setAnimationLoop((now) => {
-    // (No more than sixty a second, however fast the screen is.)
-    if (now < due - 1) return;
-    due = Math.max(due + 1000 / 60, now - 1000 / 60);
+    if (!pace.due(now)) return;
     const dt = last === null ? 0 : Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     if (globalThis.hockeyfight?.held) return;

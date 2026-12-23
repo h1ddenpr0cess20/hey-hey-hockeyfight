@@ -1,7 +1,8 @@
 /**
  * A skater as the page has him: his meshes, and a wire to the worker that builds and moves him (skater.worker.js). He is
  * posed with the last thing asked for whenever his thread is free, so a slow computer sees him move in bigger steps and
- * the game itself never waits. Each mesh is also hung, on the same points, in `mirror`: the skater upside down under the ice.
+ * the game itself never waits. Where he is on the ice does not wait for a pose, though: he is moved there every frame.
+ * Each mesh is also hung, on the same points, in `mirror`: the skater upside down under the ice.
  */
 
 /** What comes off with the gloves (and not the bare arms it was over). */
@@ -20,7 +21,7 @@ export function createSkater(GFX, { who = 'player', design = {}, twig = null }) 
   mirror.scale.y = -1;
   for (const g of [wood, glint]) g.matrixAutoUpdate = false;
   const textures = new Map(), materials = new Map(), meshes = new Map();
-  let order = [], version = -1, busy = true, back = null, want = null, freeze = false, using = null, mate = null, since = 0, heldAt = 0, settle = null, fail = null, face = null, skin = null, clean = null;
+  let order = [], version = -1, busy = true, back = null, want = null, freeze = false, using = null, mate = null, since = 0, heldAt = 0, settle = null, fail = null, face = null, skin = null, clean = null, asked = null, stands = null, spot = 0, sentAt = 0, shownAt = -1;
   const v = new GFX.Vector3(), tilt = new GFX.Euler();
 
   function texture({ id, image, set, repeat }) {
@@ -137,6 +138,14 @@ export function createSkater(GFX, { who = 'player', design = {}, twig = null }) 
 
   function place(g, [x, z, yaw, ahead = 0, aside = 0]) { g.position.set(x, 0, z); g.rotation.set(ahead, yaw, -aside, 'YXZ'); }
 
+  /** Further than this between one frame and the next (meters) and he was put there: he did not skate it. */
+  const PUT = 1;
+  function move(root) {
+    stands = root;
+    for (const g of [group, mirror]) place(g, root);
+    if (api.stood) api.stood.root = root;
+  }
+
   /** One of two: neither is shown till both can be, or they would be a frame apart. */
   function posed(d) {
     busy = false;
@@ -160,10 +169,12 @@ export function createSkater(GFX, { who = 'player', design = {}, twig = null }) 
       back = using;
       using = d.points;
     } else back = d.points;
-    for (const g of [group, mirror]) place(g, d.root);
     for (const g of [body, under]) { g.position.y = d.body[0]; g.scale.setScalar(d.body[1]); }
     for (const g of [wood, glint]) { g.visible = Boolean(d.stick); if (d.stick) { g.matrix.fromArray(d.stick); g.matrixWorldNeedsUpdate = true; } }
     api.stood = { matrices: d.matrices, root: d.root, body: d.body, pivots: api.skeleton.pivots, girth: api.girth };
+    // (He has gone on since this was asked for. Put somewhere else since, he goes there with the first pose from there.)
+    if (sentAt === spot) move(asked ?? d.root); else move(shownAt === sentAt ? stands : d.root);
+    shownAt = sentAt;
     send();
   }
   function send() {
@@ -172,7 +183,7 @@ export function createSkater(GFX, { who = 'player', design = {}, twig = null }) 
       // (Both together, or not at all.)
       if (!mate) { want.pair = null; } else if (!mate.free(want.pair)) return; else if (!want.pair.going) { want.pair.going = true; mate.send(); }
     }
-    busy = true;
+    busy = true; sentAt = spot;
     worker.postMessage({ op: 'pose', ...want, pair: want.pair && { turn: want.pair.turn, first: want.first }, freeze, back }, back ? [back] : []);
     want = null; freeze = false; back = null;
   }
@@ -223,6 +234,9 @@ export function createSkater(GFX, { who = 'player', design = {}, twig = null }) 
       // (Whatever became of the other half, nobody stands about for it.)
       if (api.held && performance.now() - heldAt > 700) api.settle();
       api.down = down;
+      if (!asked || Math.hypot(root[0] - asked[0], root[1] - asked[1]) > PUT) spot++;
+      asked = root;
+      if (shownAt === spot) move(asked);
       want = { state, root, bend, aim, down, clock, pair, first, foe: foe?.stood ?? null };
       send();
     },
