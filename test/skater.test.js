@@ -53,3 +53,27 @@ test('the half of a pose that comes in after the next fight has begun is nobodyâ
   a.s.pose({}, at(5)); a.answer();
   assert.equal(a.s.stood.root[0], 5);
 });
+
+test('he is moved over the ice every frame, whether or not his thread is done', () => {
+  const a = man();
+  a.s.pose({}, at(1)); a.answer();
+  for (const x of [1.1, 1.2, 1.3]) { a.s.pose({}, at(x)); assert.equal(a.s.group.position.x, x); assert.equal(a.s.mirror.position.x, x); }
+  // (The pose asked for at 1.1 is not where he is by now.)
+  a.answer();
+  assert.equal(a.s.group.position.x, 1.3);
+  assert.equal(a.s.stood.root[0], 1.3);
+});
+
+test('put somewhere else, he stays as he was till he has a pose from there', () => {
+  const a = man();
+  a.s.pose({}, at(1)); a.answer();
+  a.s.pose({}, at(1.1));
+  a.s.pose({}, at(6));
+  assert.equal(a.s.group.position.x, 1.1);
+  a.answer();
+  assert.equal(a.s.group.position.x, 1.1);
+  // However long that pose is in coming, he is where he has got to since.
+  for (const x of [6.8, 7.6]) a.s.pose({}, at(x));
+  a.answer();
+  assert.equal(a.s.group.position.x, 7.6);
+});
