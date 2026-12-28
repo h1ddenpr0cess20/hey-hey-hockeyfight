@@ -28,7 +28,7 @@ function inkOf(name, colors) {
   if (/Iris/.test(name)) return [1, 0];
   if (/Skin|^arms/.test(name)) return [1, Math.max(0.02, (0.8 - luma(colors.Skin)) * 0.8)];
   if (/Brows/.test(name)) return [1, 1];
-  if (/Groom/.test(name)) return [1, luma(colors.Hair) > 0.55 ? 0.2 : 0.72];
+  if (/Groom/.test(name)) return [1, luma(colors.Hair) > 0.45 ? 0.42 : 0.72];
   if (/^(crest|letter|back number|name plate|sleeve number|helmet number)/.test(name)) return [1, 0];
   if (/stripe 2|sock stripe 1/.test(name)) return [1, 0.94];
   if (/pad marks|catcher marks|cuff mark|blocker marks|mask paint/.test(name)) return [0, 0.9];
@@ -101,8 +101,8 @@ function shrink(name, mesh, rest, bones, colors) {
     const I = [0, 1, 2, 3].map((k) => rest.skinIndex[v * 4 + k]), W = [0, 1, 2, 3].map((k) => rest.skinWeight[v * 4 + k]);
     return { p: [...rest.position.subarray(v * 3, v * 3 + 3)], n: [...rest.normal.subarray(v * 3, v * 3 + 3)], uv: [u, w], I, W };
   });
-  // What trails: the hem and the back of a sweater, and hair.
-  const lag = (p) => (/jersey|hem|number|plate|crest/.test(name) ? Math.min(0.55, Math.max(0, (bones.chest - 0.02 - p[1]) * 1.5)) : /Groom/.test(name) ? Math.min(0.8, Math.max(0, (bones.eye + 0.03 - p[1]) * 7)) : 0);
+  // What trails: the hem and the back of a sweater. (Not hair: in the game it goes with his head.)
+  const lag = (p) => (/jersey|hem|number|plate|crest/.test(name) ? Math.min(0.55, Math.max(0, (bones.chest - 0.02 - p[1]) * 1.5)) : 0);
   return { name, verts, tris, ink, dark, kind, lag };
 }
 
@@ -229,7 +229,7 @@ globalThis.tape = async (first, end) => {
 /** One man, everything he may have on, and the pictures on it: a lump. */
 globalThis.body = async (id) => {
   newSheet();
-  const { Skin, Hair } = castById(id).design.colors, colors = { Skin, Hair }, p = await make(id, {}), k = p.skeleton, bones = { chest: k.pivots[k.index.get('chest')][1], eye: k.pivots[k.index.get('eyeL')][1] };
+  const { Skin, Hair } = castById(id).design.colors, colors = { Skin, Hair }, p = await make(id, {}), k = p.skeleton, bones = { chest: k.pivots[k.index.get('chest')][1] };
   const sets = {}, take = (key, test) => { sets[key] = meshesOf(p).filter((o) => test.test(o.name)).map((o) => shrink(o.name, o, RESTS.get(o.geometry.getAttribute('position').array), bones, colors)); };
   p.pose({ clip: 'idle', t: 0, time: 0 });
   take('gloveL', /^left (glove|catcher)/); take('gloveR', /^right (glove|blocker)/); take('sleeved', /^arms/); take('helmet', /^(shell|chinstrap|ear guard|helmet number|mask|cage|throat)/);

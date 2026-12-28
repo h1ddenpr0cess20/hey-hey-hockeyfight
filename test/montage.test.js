@@ -28,6 +28,10 @@ test('the montage: the bones are for the whole tape, and unpack to what was pack
   assert.deepEqual(fromPlanes(toPlanes(some, 10), 10), some);
 });
 
+test('the montage: hair goes with the head, as it does in the game: none of it trails', () => {
+  for (const m of bodies) { const K = m.view(Uint8Array, m.sets.hair.K); for (let i = 3; i < K.length; i += 4) assert.equal(K[i], 0, m.id); }
+});
+
 const spelled = (b) => b.segs.map((s) => s.piece.i).join() + b.shows.map((s) => s.name).join();
 test('the montage: a night does not come round again, and one seed is one night', () => {
   const night = createNight(3), same = createNight(3), seen = new Set();
