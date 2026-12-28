@@ -1,20 +1,21 @@
 /**
- * The press: draws the two of them as a print. Three inks (his red, his blue, one dark), each on a plate of its own, so a blow can knock
+ * The press: draws the two of them as a print. Three inks (one man's, the other's, one dark), each on a plate of its own, so a blow can knock
  * the plates out of register. The shading is cut in rings, like the circles on the ice, about wherever the last fist landed.
- * Bodies come from fight.json (bake.js): each point moved by up to four bones, as the engine moves it (dual quaternions).
+ * Bones come from fight.json and bodies from a file to each fighter (bake.js): any of them can stand in either place. Each point moved by up to four bones, as the engine moves it (dual quaternions).
  */
+import { fromPlanes } from './lump.js';
 import { projectionOf, viewOf } from './montage.js';
 
 const VERT = `#version 300 es
 precision highp float; precision highp int;
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aU; layout(location=3) in uvec4 aI; layout(location=4) in vec4 aW; layout(location=5) in vec4 aK;
-uniform highp sampler2D uBones; uniform int uRow, uLate; uniform mat4 uView, uProj, uFly; uniform vec4 uHit; uniform float uFront, uShock;
+uniform highp sampler2D uBones; uniform int uRow, uLate; uniform mat4 uView, uProj, uFly; uniform vec4 uHit; uniform float uFront, uShock, uGrown;
 out vec3 vP, vN; out vec2 vU; flat out vec4 vK; out float vZ;
 void skin(int row, out vec3 p, out vec3 n) {
   vec4 q = vec4(0.), d = vec4(0.), first = texelFetch(uBones, ivec2(int(aI.x) * 2, row), 0);
   for (int i = 0; i < 4; i++) { float w = aW[i]; if (w <= 0.) break; vec4 a = texelFetch(uBones, ivec2(int(aI[i]) * 2, row), 0), b = texelFetch(uBones, ivec2(int(aI[i]) * 2 + 1, row), 0); if (dot(a, first) < 0.) w = -w; q += a * w; d += b * w; }
   float l = 1. / length(q); q *= l; d *= l;
-  vec3 r = aP * ${(32767 / 12000).toFixed(6)};
+  vec3 r = aP * ${(32767 / 12000).toFixed(6)} * uGrown;
   p = r + 2. * cross(q.xyz, cross(q.xyz, r) + q.w * r) + 2. * (q.w * d.xyz - d.w * q.xyz + cross(q.xyz, d.xyz));
   n = aN + 2. * cross(q.xyz, cross(q.xyz, aN) + q.w * aN);
 }
@@ -47,10 +48,10 @@ void main() {
   // The ring itself, going out.
   float band = exp(-pow((ra - uFront) * 14., 2.)) * uHit.w;
   float ink = 0., key = 0.;
-  if (skinny) { ink = cut(w, clamp(tone * tone * .95 + more * .5, 0., .9), aa); key = more > .55 ? cut(w, more * .7, aa) : 0.; }
+  if (skinny) { ink = cut(w, clamp(tone * tone * .95 + more * .5 + dark * 1.15, 0., .93), aa); key = more > .55 ? cut(w, more * .7, aa) : 0.; }
   else if (own > .5) { ink = cut(w, mix(.66, 1.2, smoothstep(.05, .5, tone)) + (dark - .9), aa); key = cut(w, smoothstep(.5, 1., tone) * .75, aa); }
   else if (dark > .5) { ink = 1.; key = cut(w, mix(.62, 1.15, smoothstep(.0, .55, tone)) * dark, aa); }
-  else { ink = cut(w, tone * tone * .7, aa); key = dark; }
+  else { ink = cut(w, tone * tone * .7, aa); key = dark > .08 ? cut(w, dark * (.9 + tone), aa) : dark; }
   ink = mix(ink, dark > .5 && !skinny ? 1. - ink * .85 : 1., band * .85); key *= 1. - band;
   if (uFlat > .5) { ink = dark > .5 || skinny ? max(ink, .0) : ink; }
   oInk = vec4(uMan < .5 ? ink : 0., uMan < .5 ? 0. : ink, key, 1.);
@@ -81,22 +82,10 @@ void main() {
   o = vec4(uPaper * ink * there, there);
 }`;
 
-/** fight.json is one long base64 string (as plain bytes it would not be served everywhere an artifact is): the bytes in it. */
-export function bytesOf(b64) {
-  const s = atob(b64), out = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
-  return out.buffer;
-}
-
-/** The numbers in those bytes. */
-export function unpack(buffer) {
-  const n = new DataView(buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n))), base = 4 + n;
-  const view = (Type, { at, n: count }) => new Type(buffer, base + at, count);
-  return { ...head, anim: view(Int16Array, head.anim), view };
-}
-
 const LATE = 0.075, ROWS = 8;
-export function createPress({ fight, skin, sheet, rate }) {
+/** How much of a man's size over the man whose bones he has is let show: all of it, and a tall one is hit in the chest. */
+const GROW = 0.45;
+export function createPress({ fight, skin, rate, where }) {
   const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   if (!gl) throw new Error('This needs WebGL 2, which this browser does not have on.');
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('This graphics card can not draw what the press needs.');
@@ -113,32 +102,35 @@ export function createPress({ fight, skin, sheet, rate }) {
   const body = program(VERT, FRAG), print = program(QUAD, PRINT), empty = gl.createVertexArray();
 
   function picture(img) {
-    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     return t;
   }
-  const skinMap = picture(skin), sheetMap = picture(sheet), bones = new Float32Array(B * 2 * 4 * ROWS), boneMap = gl.createTexture();
+  const skinMap = picture(skin), bones = new Float32Array(B * 2 * 4 * ROWS), boneMap = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, boneMap); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, B * 2, ROWS, 0, gl.RGBA, gl.FLOAT, null);
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
 
-  const men = fight.men.map((m) => Object.fromEntries(Object.entries(m.sets).map(([key, s]) => {
+  const men = new Map(), on = [null, null], A = fromPlanes(fight.view(Uint8Array, fight.anim), fight.frames), HIPS = index.get('hips');
+  /** A fighter's file and its picture, put where the card can have them. */
+  const add = (m, sheet) => men.set(m.id, { scale: m.scale, sheet: picture(sheet), sets: Object.fromEntries(Object.entries(m.sets).map(([key, s]) => {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-    const buffer = (target, Type, at) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, fight.view(Type, at), gl.STATIC_DRAW); };
+    const buffer = (target, Type, at) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, m.view(Type, at), gl.STATIC_DRAW); };
     [[Int16Array, s.P, 3, gl.SHORT, true, 8], [Int8Array, s.N, 3, gl.BYTE, true, 4], [Uint16Array, s.U, 2, gl.UNSIGNED_SHORT, true, 4], [Uint8Array, s.I, 4, gl.UNSIGNED_BYTE, null, 4], [Uint8Array, s.W, 4, gl.UNSIGNED_BYTE, true, 4], [Uint8Array, s.K, 4, gl.UNSIGNED_BYTE, true, 4]].forEach(([Type, at, size, type, norm, stride], i) => {
       buffer(gl.ARRAY_BUFFER, Type, at); gl.enableVertexAttribArray(i);
       if (norm === null) gl.vertexAttribIPointer(i, size, type, stride, 0); else gl.vertexAttribPointer(i, size, type, norm, stride, 0);
     });
     buffer(gl.ELEMENT_ARRAY_BUFFER, s.wide ? Uint32Array : Uint16Array, s.T);
     return [key, { vao, n: s.T.n, type: s.wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT }];
-  })));
-  gl.bindVertexArray(null);
+  })) });
+  /** Who is in the two places from now on. */
+  const cast = (ids) => ids.forEach((id, i) => { const m = men.get(id), was = fight.scales[i]; on[i] = { ...m, grown: 1 + (m.scale / was - 1) * GROW }; on[i].size = was * on[i].grown; on[i].pivots = fight.pivots.map((p) => p.map((x) => x * on[i].size)); });
 
   // ———— the bones
 
-  const A = fight.anim, N = fight.frames;
-  /** Bone `b` of man `m` at `t` seconds, into `out`: its turn (4) and where its joint is (3). */
-  function bone(m, b, t, out) {
+  const N = fight.frames;
+  /** Bone `b` of man `m` at `t` seconds of the tape, into `out`: its turn (4) and where its joint is (3). */
+  function taped(m, b, t, out) {
     const f = ((t * rate) % N + N) % N, i = Math.floor(f), k = f - i, p = (i * 2 * B + m * B + b) * 7, q = (((i + 1) % N) * 2 * B + m * B + b) * 7, s = A[p] * A[q] + A[p + 1] * A[q + 1] + A[p + 2] * A[q + 2] + A[p + 3] * A[q + 3] < 0 ? -1 : 1;
     let l = 0;
     for (let j = 0; j < 4; j++) { out[j] = A[p + j] * (1 - k) + s * A[q + j] * k; l += out[j] * out[j]; }
@@ -146,11 +138,39 @@ export function createPress({ fight, skin, sheet, rate }) {
     for (let j = 4; j < 7; j++) out[j] = (A[p + j] * (1 - k) + A[q + j] * k) / 4000;
     return out;
   }
-  const v = new Float64Array(7);
+  /** The same, the two of them turned `spin` about the middle. */
+  function turned(m, b, { t, spin }, out) {
+    taped(m, b, t, out);
+    const s = Math.sin(spin / 2), c = Math.cos(spin / 2), S = 2 * s * c, C = c * c - s * s, [x, y, z, w, px, , pz] = out;
+    out[0] = c * x + s * z; out[1] = c * y + s * w; out[2] = c * z - s * x; out[3] = c * w - s * y;
+    out[4] = C * px + S * pz; out[6] = C * pz - S * px;
+    return out;
+  }
+  const old = new Float64Array(7); let asked = NaN, spot = null;
+  /** And at `t` seconds of the night: `where` says what of the tape that is, or what two of it, one becoming the other. */
+  function raw(m, b, t, out) {
+    if (t !== asked) { spot = where(t); asked = t; }
+    turned(m, b, spot, out);
+    if (!spot.was) return out;
+    turned(m, b, spot.was, old);
+    const k = spot.k, s = out[0] * old[0] + out[1] * old[1] + out[2] * old[2] + out[3] * old[3] < 0 ? -1 : 1; let l = 0;
+    for (let j = 0; j < 4; j++) { out[j] = out[j] * k + s * old[j] * (1 - k); l += out[j] * out[j]; }
+    l = 1 / Math.sqrt(l); for (let j = 0; j < 4; j++) out[j] *= l;
+    for (let j = 4; j < 7; j++) out[j] = out[j] * k + old[j] * (1 - k);
+    return out;
+  }
+  /** And for the man who is in that place: bigger or smaller, about where he stands. */
+  const hips = new Float64Array(7);
+  function bone(m, b, t, out, under = raw(m, HIPS, t, hips)) {
+    const x = under[4], z = under[6], g = on[m].grown; raw(m, b, t, out);
+    out[4] = x + (out[4] - x) * g; out[5] *= g; out[6] = z + (out[6] - z) * g;
+    return out;
+  }
+  const v = new Float64Array(7), stood = new Float64Array(7);
   function pose(m, t, row) {
-    const P = fight.men[m].pivots; let o = row * B * 8;
+    const P = on[m].pivots; raw(m, HIPS, t, stood); let o = row * B * 8;
     for (let b = 0; b < B; b++, o += 8) {
-      const [x, y, z, w, px, py, pz] = bone(m, b, t, v), [a, c, d] = P[b];
+      const [x, y, z, w, px, py, pz] = bone(m, b, t, v, stood), [a, c, d] = P[b];
       const ux = 2 * (y * d - z * c), uy = 2 * (z * a - x * d), uz = 2 * (x * c - y * a);
       const tx = px - (a + w * ux + y * uz - z * uy), ty = py - (c + w * uy + z * ux - x * uz), tz = pz - (d + w * uz + x * uy - y * ux);
       bones[o] = x; bones[o + 1] = y; bones[o + 2] = z; bones[o + 3] = w;
@@ -181,19 +201,19 @@ export function createPress({ fight, skin, sheet, rate }) {
   const STILL = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
   return {
-    canvas, size, joint, get lost() { return gl.isContextLost(); },
+    canvas, size, joint, add, cast, has: (id) => men.has(id), get lost() { return gl.isContextLost(); },
     /** The two of them at `t` seconds; `gear` [{ man, set, at: when it came off (seconds), fly: a matrix, by columns } ...] is what is in the air. */
     pose(t, gear) {
       for (const m of [0, 1]) { pose(m, t, m); pose(m, t - LATE, m + 2); }
       gear.slice(0, 4).forEach((g, i) => { g.row = 4 + i; pose(g.man, g.at, g.row); });
-      gl.bindTexture(gl.TEXTURE_2D, boneMap); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, B * 2, ROWS, gl.RGBA, gl.FLOAT, bones);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, boneMap); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, B * 2, ROWS, gl.RGBA, gl.FLOAT, bones);
     },
     /**
      * One view (montage.js), on this canvas, nothing behind it. `wears(man)` lists the sets he has on; `only`: just the one man.
      * `rings`: { hit, was: [x, y, z, how hard], front, flow (m), shock }; `inks` { red, blue, dark, paper }; `slip` [[x, y], [x, y]]: how far the
      * red plate and the blue are out, in parts of the page.
      */
-    draw(view, { wears, gear = [], rings, inks, slip = [[0, 0], [0, 0]], swap = false, seed = 0, boil = 1, zoom = 0, unit = 1 }) {
+    draw(view, { wears, gear = [], rings, inks, slip = [[0, 0], [0, 0]], seed = 0, boil = 1, zoom = 0, unit = 1 }) {
       const V = viewOf(view), shown = { ...view, k: (view.k ?? 1) * (1 + zoom) }, near = 0.04, tall = (H * shown.k) / 2 / Math.tan((view.fov * Math.PI) / 360) / Math.hypot(...view.at.map((x, i) => x - (view.look?.[i] ?? 0)));
       // (`tall`: pixels to a meter, about. Someone small has finer lines.)
       const fine = Math.min(1, Math.max(0.34, tall / (420 * unit)));
@@ -204,8 +224,8 @@ export function createPress({ fight, skin, sheet, rate }) {
       gl.uniformMatrix4fv(u.uView, false, V); gl.uniformMatrix4fv(u.uProj, false, projectionOf(shown, W / H, near, 60));
       gl.uniform3fv(u.uLight, light); gl.uniform3fv(u.uEye, view.at); gl.uniform4fv(u.uHit, rings.hit); gl.uniform4fv(u.uWas, rings.was);
       gl.uniform1f(u.uFront, rings.front); gl.uniform1f(u.uFlow, rings.flow - Math.floor(rings.flow)); gl.uniform1f(u.uShock, rings.shock); gl.uniform1f(u.uPitch, 8.5 * unit * fine);
-      [[boneMap, u.uBones], [skinMap, u.uSkin], [sheetMap, u.uSheet]].forEach(([t, at], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(at, i); });
-      const one = (man, set, row, late, fly) => { const s = men[man][set]; if (!s?.n) return; gl.uniform1i(u.uRow, row); gl.uniform1i(u.uLate, late); gl.uniformMatrix4fv(u.uFly, false, fly); gl.uniform1f(u.uMan, swap ? 1 - man : man); gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.n, s.type, 0); };
+      [[boneMap, u.uBones], [skinMap, u.uSkin]].forEach(([t, at], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(at, i); }); gl.uniform1i(u.uSheet, 2);
+      const one = (man, set, row, late, fly) => { const s = on[man].sets[set]; if (!s?.n) return; gl.uniform1i(u.uRow, row); gl.uniform1i(u.uLate, late); gl.uniformMatrix4fv(u.uFly, false, fly); gl.uniform1f(u.uMan, man); gl.uniform1f(u.uGrown, on[man].size); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, on[man].sheet); gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.n, s.type, 0); };
       for (const m of [0, 1]) if (view.only === undefined || view.only === m) for (const set of wears(m)) one(m, set, m, m + 2, STILL);
       for (const g of gear) if (view.only === undefined || view.only === g.man) one(g.man, g.set, g.row, -1, g.fly);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, soft.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, hard.f);

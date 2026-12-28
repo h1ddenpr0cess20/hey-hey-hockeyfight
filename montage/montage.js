@@ -47,17 +47,12 @@ export const SCENES = {
   mirror: { bars: 2, trippy: true, make: ({ t, seed, shot }) => ({ views: [shot(pick(['low', 'worm', 'behind', 'side'], seed), t, { x: mix(-0.36, 0.1, t), k: 0.9 })], effect: 'mirror' }) },
   wheel: { bars: 2, trippy: true, make: ({ t, side, seed, tall, shot }) => ({ views: [shot(pick(['worm', 'orbit', 'side'], seed), t, tall ? { y: 0.32, k: 0.2 } : { y: 0.62, k: 0.36 })], effect: 'wheel', turn: side * t * 1.6 }) },
 };
-/** Small, big, many: neighbors differ in size, and one in four or so is a trick. */
-export const REEL = ['corner', 'hero', 'prints', 'tunnel', 'close', 'pan', 'cutup', 'mirror', 'three', 'void', 'hero', 'hall', 'giant', 'cutup', 'wheel'];
-
 /**
  * `center` and `radius` are the subject's; `parts` { name: { at, radius, from (the way to it from outside), fov, roll } } are what is worth a close look.
- * `reel` is names of scenes, or [name, bars] to hold one for longer or less. `trippy: false` leaves out the tricks.
+ * There is no reel: `show(bar)` says which scene is on at a bar, { name, bars, from (its first bar), scene (its number), seed }.
  */
-export function createMontage({ center = [0, 0, 0], radius = 1, parts = {}, reel = REEL, seed = 0, trippy = true, facing = () => 0, beatsPerBar = 4, scenes = SCENES }) {
-  const list = reel.map((r) => (Array.isArray(r) ? r : [r, scenes[r].bars])).filter(([n]) => trippy || !scenes[n].trippy), names = Object.keys(parts).map((n) => `part:${n}`);
-  if (!names.length) names.push('low', 'behind');
-  const lap = list.reduce((n, [, bars]) => n + bars, 0);
+export function createMontage({ center = [0, 0, 0], radius = 1, parts = {}, show, facing = () => 0, beatsPerBar = 4, scenes = SCENES }) {
+  const names = Object.keys(parts).map((n) => `part:${n}`);
   let spun = 0;
   // (`facing(beat)`: which way the subject's front is halfway through a scene. It may turn in the scene; the camera is put by that.)
   const out = ([x, y, z]) => { const c = Math.cos(spun), s = Math.sin(spun); return [x * c + z * s, y, z * c - x * s].map((v, i) => center[i] + v * radius); };
@@ -69,16 +64,12 @@ export function createMontage({ center = [0, 0, 0], radius = 1, parts = {}, reel
     return { at: p.at.map((v, i) => v + dir[i] * d), look: p.at, fov, roll: m * (p.roll ?? mix(0.16, 0.02, t)) };
   }
   return {
-    /** The scenes from the start up to `beats`: [{ beat, name }]. */
-    cuts(beats) { const all = []; for (let b = 0, i = 0; b < beats; i++) { const [name, bars] = list[i % list.length]; all.push({ beat: b, name }); b += bars * beatsPerBar; } return all; },
     /** { name, scene (its number), cut (changes at every cut), effect, views }. `accents` (bar) gives the beats in that bar a cut may fall on. */
     plan(beat, { tall = false, accents = () => [1, 2, 3] } = {}) {
       beat = Math.max(0, beat);
-      const bar = Math.floor(beat / beatsPerBar + 1e-9), round = Math.floor(bar / lap);
-      let from = round * lap, i = 0;
-      while (bar >= from + list[i][1]) from += list[i++][1];
-      spun = facing((from + list[i][1] / 2) * beatsPerBar);
-      const [name, bars] = list[i], scene = round * list.length + i, n = seed + scene, side = hash(n * 5 + 2) < 0.5 ? 1 : -1, into = beat - from * beatsPerBar;
+      const bar = Math.floor(beat / beatsPerBar + 1e-9), { name, bars, from, scene, seed: n } = show(bar);
+      spun = facing((from + bars / 2) * beatsPerBar);
+      const side = hash(n * 5 + 2) < 0.5 ? 1 : -1, into = beat - from * beatsPerBar;
       // (Those cut inside the bar start over at each.)
       const each = ['cutup', 'prints'].includes(name), local = bar - from;
       const shot = (what, t, place = {}, m = side) => ({ shot: what, ...camera(what, t, m), x: 0, y: 0, k: 1, ...place });

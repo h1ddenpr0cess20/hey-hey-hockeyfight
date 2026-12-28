@@ -1,22 +1,35 @@
 /**
- * The band, and the fists: all of it from fight.js. The organ, the fuzz and the kit are the game's own (src/music.js), playing its
- * first-period riff slower; what is new is that nobody plays the snare. Every snare is a right hand.
+ * The band, and the fists: all of it from the night in fight.js. The organ, the fuzz and the kit are the game's own (src/music.js). Nobody
+ * plays the snare: every snare is a right hand. A bout has a tune of its own, put together from what the band knows.
  */
-import { BEAT, BEATS, BLOWS, DROPS, DOWN, HOLD, KICKS, TUGS, heatAt } from './fight.js';
+import { BEAT } from './fight.js';
+import { fighter } from './cast.js';
 
 const NOTE = (n) => 440 * 2 ** ((n - 69) / 12), _ = null;
-const ROOTS = [40, 40, 43, 45, 40, 40, 47, 45], THIRD = [3, 3, 4, 4, 3, 3, 4, 4], RIFF = [0, 0, _, 0, _, 3, _, 5, 0, 0, _, 0, _, 6, 5, 3];
-const LEAD = [[12, _, _, 10, _, _, 7, _, 12, _, 15, _, 14, 12, 10, _], [7, _, 10, _, 12, _, _, _, 15, _, 14, _, 12, _, 10, _]];
-/** The organist on his own, small and late: [beat, note, how long (beats)]. */
+/** What the band knows: [root, its third] a bar; a riff and a lead are sixteen steps from the root. */
+const CHANGES = [
+  [[40, 3], [40, 3], [43, 4], [45, 4], [40, 3], [40, 3], [47, 3], [45, 4]], [[45, 3], [45, 3], [41, 4], [43, 4]], [[40, 3], [43, 4], [38, 4], [45, 4]],
+  [[38, 3], [38, 3], [41, 4], [36, 4], [38, 3], [38, 3], [46, 4], [45, 4]], [[43, 4], [43, 4], [48, 4], [43, 4], [50, 4], [48, 4], [43, 4], [50, 4]], [[40, 3], [41, 4], [40, 3], [38, 4]],
+];
+const RIFFS = [
+  [0, 0, _, 0, _, 3, _, 5, 0, 0, _, 0, _, 6, 5, 3], [0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 5, 0, 3, 0], [0, _, 0, 0, 3, _, 0, 0, 5, _, 0, 0, 6, 5, 3, 0],
+  [0, _, _, 0, _, _, 0, _, 3, _, 5, _, 3, _, 0, _], [0, _, 12, _, 0, 10, _, 0, _, 7, _, 0, 5, _, 7, _], [0, 0, _, 12, _, 0, 0, _, 10, _, 0, 0, _, 7, 5, 3],
+];
+const LEADS = [
+  [12, _, _, 10, _, _, 7, _, 12, _, 15, _, 14, 12, 10, _], [7, _, 10, _, 12, _, _, _, 15, _, 14, _, 12, _, 10, _], [19, _, 17, _, 15, _, 12, _, _, _, 10, _, 12, _, _, _],
+  [12, 12, _, 12, _, 15, _, 12, 10, _, 7, _, 10, _, 12, _], [0, _, 7, _, 12, _, 7, _, 15, _, 12, _, 10, _, 7, _], [24, _, _, 22, _, _, 19, _, 17, _, 15, _, 12, _, _, _],
+];
+/** The organist on his own, small and late, from the root of the tune two octaves up: [beat, note, how long (beats)]. */
 const ALONE = [
-  [0, 64, 1.4], [1.5, 67, 0.4], [2, 71, 1.6], [4, 69, 1.4], [5.5, 67, 0.4], [6, 64, 1.6],
-  [32, 52, 3.8], [32, 59, 3.8], [33, 67, 0.9], [34, 71, 1.8], [36, 48, 3.6], [36, 55, 3.6], [37, 64, 0.9], [38, 67, 1.6],
-  [64, 71, 0.9], [65, 67, 0.9], [66, 64, 1.8], [68, 69, 0.9], [69, 67, 0.9], [70, 59, 1.8], [72, 64, 1.4], [73.5, 67, 0.4], [74, 71, 1.4], [76, 52, 3.2], [76, 59, 3.2],
+  [[0, 0, 1.4], [1.5, 3, 0.4], [2, 7, 1.6], [4, 5, 1.4], [5.5, 3, 0.4], [6, 0, 1.6]], [[0, 7, 0.9], [1, 3, 0.9], [2, 0, 1.8], [4, 5, 0.9], [5, 3, 0.9], [6, -5, 1.8]],
+  [[0, 0, 0.4], [0.5, 0, 0.4], [1, 7, 1.8], [3, 5, 0.8], [4, 3, 0.4], [4.5, 3, 0.4], [5, 0, 2.6]], [[0, 12, 1.9], [2, 10, 0.9], [3, 7, 0.9], [4, 3, 1.9], [6, 2, 0.9], [7, 0, 0.9]],
 ];
 
-export function createBand(ctx, out) {
+/** `pace()`: how many times faster than written it goes. */
+export function createBand(ctx, out, night, pace = () => 1) {
+  const master = ctx.createGain();
   const bus = ctx.createGain(), fuzz = ctx.createWaveShaper(), tone = ctx.createBiquadFilter(), fuzzOut = ctx.createGain(), hall = ctx.createDelay(1), wet = ctx.createGain(), back = ctx.createGain(), glue = ctx.createDynamicsCompressor(), soft = ctx.createWaveShaper(), level = ctx.createGain();
-  bus.connect(glue).connect(level).connect(soft).connect(out);
+  bus.connect(glue).connect(level).connect(soft).connect(master).connect(out);
   // (Whatever comes, it bends before it breaks: never over 0.9.)
   level.gain.value = 0.36; soft.curve = Float32Array.from({ length: 2049 }, (q, i) => 0.9 * Math.tanh((i / 1024 - 1) * 1.9)); soft.oversample = '2x';
   glue.threshold.value = -14; glue.ratio.value = 5; glue.attack.value = 0.004; glue.release.value = 0.16;
@@ -41,13 +54,13 @@ export function createBand(ctx, out) {
   function thump(t, from, to, length, gain, type = 'sine', room = false) { const o = ctx.createOscillator(), n = env(t, 0.001, 0.02, length, gain); o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + length * 0.6); o.connect(n).connect(bus); if (room) n.connect(hall); o.start(t); o.stop(t + length + 0.1); }
 
   /** Knuckles, what is behind them, and the snare they stand in for. */
-  function fist(b, t) {
+  function fist(b, t, hat) {
     const k = Math.min(1.25, b.force);
     hiss(t, 0.035, 'highpass', 1900, 0.42 * k); hiss(t, 0.1, 'lowpass', 1700, 0.62 * k, { sweep: 260 }); thump(t, 150, 46, 0.2, 0.62 * k);
     hiss(t, 0.16, 'highpass', 1500, 0.26 * k, { room: true }); thump(t, 240, 150, 0.09, 0.16 * k, 'triangle');
     // (The swing, before it.)
     if (b.play !== 'flurry') hiss(Math.max(ctx.currentTime, t - 0.17), 0.17, 'bandpass', 420, 0.13 * k, { q: 1.1, sweep: 1300 });
-    if (b.does === 'helmet') for (let i = 0; i < 5; i++) thump(t + 0.02 + i * i * 0.05, 1250 - i * 90, 900, 0.07, 0.17 / (1 + i * 0.6), 'triangle', true);
+    if (hat) for (let i = 0; i < 5; i++) thump(t + 0.02 + i * i * 0.05, 1250 - i * 90, 900, 0.07, 0.17 / (1 + i * 0.6), 'triangle', true);
     // The house: "ohhh".
     if (k > 0.95) { hiss(t + 0.03, 0.8, 'bandpass', 420, 0.2 * k, { q: 1.1, sweep: 250 }); hiss(t + 0.06, 1, 'bandpass', 850, 0.12 * k, { q: 1.8, sweep: 520 }); }
     if (b.does === 'down') {
@@ -56,33 +69,49 @@ export function createBand(ctx, out) {
     }
   }
   const at = (list, a, b, f) => { for (const e of list) { const q = Array.isArray(e) ? e[0] : (e.beat ?? e); if (q >= a - 1e-6 && q < b - 1e-6) f(e, q); } };
+  const tunes = new Map();
+  /** What bout `b` is played to. */
+  function tuneOf(b) {
+    if (tunes.has(b.n)) return tunes.get(b.n);
+    const n = b.tune, tune = { key: (n % 6) - 2, changes: CHANGES[n % 7 % 6], riff: RIFFS[(n >> 3) % 6], leads: [LEADS[(n >> 5) % 6], LEADS[(n >> 7) % 6]], opens: ALONE[(n >> 9) % 4], shuts: ALONE[(n >> 11) % 4] };
+    // (What the organist plays alone, by the beat of the night: as they square off, over a haul, and to the man on the ice.)
+    const [root, third] = tune.changes[0], low = root + tune.key + 24, notes = tune.opens.map(([q, k, l]) => [b.from + q, low + k, l]);
+    for (const g of b.segs) if (g.piece.kind === 'haul') { const [r, t] = tune.changes[((g.from - b.from) / 4) % tune.changes.length], o = r + tune.key + 12; notes.push([g.from, o, 3.8], [g.from, o + 7, 3.8], [g.from + 1, o + 12 + t, 0.9], [g.from + 2, o + 19, 1.7]); }
+    notes.push(...tune.shuts.map(([q, k, l]) => [b.down + 5 + q, low + k, l]), [b.down + 13, low - 12, 2.6], [b.down + 13, low - 12 + 7, 2.6], [b.down + 13, low + third, 2.6]);
+    tunes.set(b.n, Object.assign(tune, { notes })); if (tunes.size > 4) tunes.delete(tunes.keys().next().value);
+    return tune;
+  }
   return {
-    /** Everything from beat `a` to `b` of the fight (both within the one round); `when(beat)` is its time. */
+    /** Everything from beat `a` to `b` of the night; `when(beat)` is its time. */
     play(a, b, when) {
-      at(BLOWS, a, b, (e, q) => fist(e, when(q)));
-      at(KICKS, a, b, (e, q) => thump(when(q), 150, 42, 0.24, 0.3 + 0.36 * heatAt(q)));
-      at(DROPS, a, b, (e, q) => { for (const k of [0, 0.09]) { hiss(when(q) + k, 0.08, 'lowpass', 900, 0.3, { sweep: 240, room: true }); thump(when(q) + k, 130, 70, 0.1, 0.24); } });
-      at([HOLD, ...TUGS.map(([q]) => q).filter((q) => q >= 32 && q < 40)], a, b, (e, q) => { for (let i = 0; i < 3; i++) hiss(when(q) + i * 0.045, 0.08, 'bandpass', 600 + i * 190, 0.13, { q: 0.9 }); });
-      at(ALONE, a, b, ([, n, l], q) => organ(n, when(q), l * BEAT, n < 60 ? 0.08 : 0.12));
+      const B = night.at(a), quick = pace();
+      if (B.from + B.beats < b - 1e-6) { const m = B.from + B.beats; this.play(a, m, when); this.play(m, b, when); return; }
+      const { key, changes, riff, leads, notes } = tuneOf(B);
+      at(B.blows, a, b, (e, q) => fist(e, when(q), e.does && B.helmets[1 - e.who]?.beat === q && !fighter(B.cast[1 - e.who]).bare));
+      at(B.kicks, a, b, (e, q) => thump(when(q), 150, 42, 0.24, 0.3 + 0.36 * B.heatAt(q)));
+      at(B.drops, a, b, (e, q) => { for (const k of [0, 0.09]) { hiss(when(q) + k, 0.08, 'lowpass', 900, 0.3, { sweep: 240, room: true }); thump(when(q) + k, 130, 70, 0.1, 0.24); } });
+      at(B.tugs, a, b, (e, q) => { for (let i = 0; i < 3; i++) hiss(when(q) + i * 0.045, 0.08, 'bandpass', 600 + i * 190, 0.13, { q: 0.9 }); });
+      at(notes, a, b, ([, n, l], q) => organ(n, when(q), (l * BEAT) / quick, n < 60 ? 0.08 : 0.12));
       for (let s = Math.ceil(a * 4 - 1e-6); s < b * 4 - 1e-6; s++) {
-        const beat = s / 4, t = when(beat), heat = heatAt(beat), bar = Math.floor(s / 16), i = s % 16, r = ROOTS[bar % 8], len = BEAT / 4;
+        const beat = s / 4, t = when(beat), heat = B.heatAt(beat), bar = Math.floor((beat - B.from) / 4 + 1e-6), i = Math.round((beat - B.from) * 4) % 16, [root, third] = changes[bar % changes.length], r = root + key, len = BEAT / 4 / quick;
         if (heat > 0.3 && i % 2 === 0) hiss(t, 0.035, 'highpass', 7500, (i % 4 ? 0.045 : 0.075) * heat);
-        const n = RIFF[i];
-        if (heat > 0.3 && n !== null) { bass(r + n, t, len * 0.9, 0.24); if (heat > 0.5) guitar(r + n, t, len * (RIFF[(i + 1) % 16] === null ? 1.8 : 0.75), 0.15 * heat); }
-        if (heat > 0.9 && (i === 0 || i === 6 || i === 12)) for (const k of [0, THIRD[bar % 8], 7]) organ(r + 24 + k, t, len * 1.5, 0.032);
-        const l = LEAD[bar % 2][i];
-        if (heat > 0.9 && l !== null && beat < DOWN && bar % 4 > 1) organ(r + 24 + l, t, len * 1.6, 0.05);
+        const n = riff[i];
+        if (heat > 0.3 && n !== null) { bass(r + n, t, len * 0.9, 0.24); if (heat > 0.5) guitar(r + n, t, len * (riff[(i + 1) % 16] === null ? 1.8 : 0.75), 0.15 * heat); }
+        if (heat > 0.9 && (i === 0 || i === 6 || i === 12)) for (const k of [0, third, 7]) organ(r + 24 + k, t, len * 1.5, 0.032);
+        const l = leads[bar % 2][i];
+        if (heat > 0.9 && l !== null && beat < B.down && bar % 4 > 1) organ(r + 24 + l, t, len * 1.6, 0.05);
       }
     },
     /** Somebody on the glass. */
     knock(t) { thump(t, 92, 38, 0.42, 0.8); hiss(t, 0.2, 'lowpass', 750, 0.6, { sweep: 140 }); for (let i = 0; i < 7; i++) hiss(t + 0.03 + i * 0.036, 0.05, 'bandpass', 2000 + ((i * 577) % 1500), 0.18 * (1 - i / 9), { q: 5 }); },
-    quiet(t) { bus.gain.setTargetAtTime(0.0001, t, 0.02); },
+    quiet(t) { bus.gain.setTargetAtTime(0.0001, t, 0.02); setTimeout(() => master.disconnect(), 400); },
+    volume(v) { master.gain.setTargetAtTime(v * v, ctx.currentTime, 0.02); },
   };
 }
-/** So many seconds of it at `rate`, for a film. */
-export async function record(rate, seconds = BEATS * BEAT) {
-  const ctx = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
-  createBand(ctx, ctx.destination).play(0, Math.min(BEATS, seconds / BEAT), (q) => q * BEAT);
+/** So many seconds of a night at `rate`, for a film. */
+export async function record(rate, night, seconds) {
+  const ctx = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate), band = createBand(ctx, ctx.destination, night), beats = seconds / BEAT;
+  for (let q = 0; q < beats; q += 4) band.play(q, Math.min(beats, q + 4), (b) => b * BEAT);
   const b = await ctx.startRendering();
   return [b.getChannelData(0), b.getChannelData(1)];
 }
