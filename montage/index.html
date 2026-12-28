@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hey, Hey, Midnight</title>
+<meta name="claude:search" content="An endless hockey fight montage that plays live in the browser, from the game Hey, Hey, Hockey Fight! All twelve of the game's fighters take turns, two new ones every bout, printed in their team colors on an ice-white page, with camera cuts on the beat and rings that spread from every punch. No two bouts are the same. Pick who fights, the camera, the tempo and how much ink, or leave it on as a stream. A music visualizer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face { font-family: Anton; src: url(./data/anton.woff2) format('woff2'); font-display: swap; }
+:root { --ice: #e6f1f5; --red: #db0d29; --blue: #0d45cc; --dark: #120f2b; color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--ice); color: var(--dark); overflow: hidden; font: 18px/1 Anton, Impact, 'Arial Narrow', sans-serif; }
+body { display: flex; flex-direction: column; height: 100dvh; }
+canvas { flex: 1; min-height: 0; width: 100%; display: block; touch-action: manipulation; cursor: crosshair; }
+#said { position: absolute; inset: 0 0 auto; margin: 0; padding: 24px; font-size: clamp(24px, 5vw, 44px); line-height: 1.1; }
+#strip { display: flex; flex: none; border-top: 6px solid var(--blue); background: #fff; box-shadow: inset 0 3px #fff, inset 0 6px var(--red); padding-top: 6px; }
+#strip[hidden], #said[hidden] { display: none; }
+button, select, input { font: inherit; font-size: 17px; letter-spacing: .02em; color: inherit; }
+button, select { min-width: 0; min-height: 46px; padding: 0 12px; border: 0; border-radius: 0; background: none; cursor: pointer; white-space: nowrap; }
+select { appearance: none; padding: 0 20px 0 6px; text-overflow: ellipsis; background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 10px center / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, currentColor 50%) right 5px center / 5px 5px no-repeat; }
+option { font-family: system-ui, sans-serif; color: var(--dark); background: #fff; }
+button:hover { background-color: var(--ice); }
+#play { background: var(--dark); color: #fff; min-width: 84px; }
+#play:hover { background: #2d2860; }
+:focus-visible { outline: 3px solid var(--dark); outline-offset: -4px; }
+svg { display: block; width: 18px; height: 18px; fill: currentColor; }
+#who { display: flex; align-items: center; }
+#who select { font-size: 22px; background-size: 0; padding: 0 8px; text-align-last: center; width: 7.2em; color: #fff; }
+#who select:hover { filter: brightness(1.12); }
+#left { background: var(--red); } #right { background: var(--blue); }
+#more { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 14px; padding-right: 8px; }
+label { display: flex; align-items: center; gap: 4px; min-height: 46px; }
+input[type=range] { width: 92px; height: 46px; margin: 0; accent-color: var(--dark); cursor: pointer; }
+#strip { flex-wrap: wrap; align-items: center; gap: 0 10px; padding-bottom: env(safe-area-inset-bottom); }
+.live #strip { display: none; } .live, .live canvas { cursor: none; }
+@media (max-width: 1080px) { #who { flex: 1; } #who select { flex: 1; width: 0; } #more { flex: 1 0 100%; justify-content: space-between; padding: 0 8px; } }
+@media (max-width: 640px) {
+  #strip { gap: 0; } #play { min-width: 66px; padding: 0 8px; } #who select { font-size: 18px; padding: 0 2px; } #who button { padding: 0 8px; }
+  #more { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; } #more button { text-align: left; padding: 0; } label select, label input { flex: 1; width: 0; }
+}
+</style>
+</head>
+<body>
+<canvas id="page" role="img" aria-label="Two hockey players with hold of each other's sweaters, trading punches in time to a band, seen from a new angle every bar"></canvas>
+<p id="said" role="status">Flooding the ice</p>
+<div id="strip" hidden>
+  <button id="play" type="button">Pause</button>
+  <div id="who" role="group" aria-label="Who is fighting">
+    <button id="back" type="button" aria-label="Last fight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3L6 12l11 9z"/></svg></button>
+    <select id="left" aria-label="One fighter"></select><select id="right" aria-label="The other fighter"></select>
+    <button id="next" type="button" aria-label="Next fight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3l11 9L7 21z"/></svg></button>
+  </div>
+  <div id="more">
+    <button id="sound" type="button">Sound on</button>
+    <label>Volume <input id="volume" type="range" min="0" max="100" value="80"></label>
+    <label>Tempo <input id="tempo" type="range" min="72" max="168" value="120"></label>
+    <label>Camera <select id="camera"><option value="">Director</option><option value="duel">Face to face</option><option value="close">Close up</option><option value="ride">On the fist</option><option value="hero">Low</option><option value="pop">Under them</option><option value="snow">Snowflake</option><option value="tunnel">Tunnel</option><option value="mirror">Mirror</option><option value="void">Far away</option></select></label>
+    <label>Ink <select id="ink"><option value="clean">Clean</option><option value="lines">Lines</option><option value="fried">Fried</option></select></label>
+    <button id="live" type="button">Stream mode</button>
+  </div>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
