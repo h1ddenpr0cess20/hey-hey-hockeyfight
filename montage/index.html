@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hey, Hey, Midnight</title>
+<meta name="claude:search" content="An interactive music-video animation of two hockey players fighting, from the game Hey, Hey, Hockey Fight! It plays by itself, printed in red, blue and dark ink on an ice-white page, with beat-locked camera cuts and rings that spread from every punch. Play, pause, turn the band on, choose clean, lines or fried, or tap the ice to crack it. A visualizer, montage or title sequence.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face { font-family: Anton; src: url(./data/anton.woff2) format('woff2'); font-display: swap; }
+:root { --ice: #e6f1f5; --red: #db0d29; --blue: #0d45cc; --dark: #120f2b; color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--ice); color: var(--dark); overflow: hidden; font: 18px/1 Anton, Impact, 'Arial Narrow', sans-serif; }
+body { display: flex; flex-direction: column; height: 100dvh; }
+canvas { flex: 1; min-height: 0; width: 100%; display: block; touch-action: manipulation; cursor: crosshair; }
+#said { position: absolute; inset: 0 0 auto; margin: 0; padding: 24px; font-size: clamp(24px, 5vw, 44px); line-height: 1.1; }
+#strip { display: flex; flex: none; border-top: 6px solid var(--blue); background: #fff; box-shadow: inset 0 3px #fff, inset 0 6px var(--red); padding-top: 6px; }
+#strip[hidden], #said[hidden] { display: none; }
+button { flex: 1; min-width: 0; min-height: 50px; padding: 0 6px; border: 0; border-radius: 0; background: none; color: var(--dark); font: inherit; font-size: clamp(15px, 4vw, 19px); letter-spacing: .02em; cursor: pointer; white-space: nowrap; }
+button:hover { color: var(--red); }
+button[aria-pressed=true] { background: var(--dark); color: #fff; }
+button:focus-visible { outline: 3px solid var(--blue); outline-offset: -4px; }
+[role=group] { display: flex; flex: 1.6; }
+</style>
+</head>
+<body>
+<canvas id="page" role="img" aria-label="Two hockey players with hold of each other's sweaters, trading punches in time to a band, seen from a new angle every bar"></canvas>
+<p id="said" role="status">Flooding the ice</p>
+<div id="strip" hidden>
+  <button id="play" type="button">Pause</button>
+  <button id="sound" type="button">Sound on</button>
+  <div role="group" aria-label="How much">
+    <button type="button" data-much="clean">Clean</button>
+    <button type="button" data-much="lines">Lines</button>
+    <button type="button" data-much="fried">Fried</button>
+  </div>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -95,6 +95,8 @@ npm run build
 - `node tools/sim.mjs random random 300 veteran` fights computer-controlled fights headless and reports how they went.
 - `node tools/portraits.mjs` takes the cast's portraits again, from a running dev server.
 - `node tools/bake-crowd.mjs` bakes the crowd's movements again.
+- `montage/` is *Hey, Hey, Midnight*, a music-video animation of one fight, on a page of its own with no build step: with the dev server running, open `/montage/`.
+- `node tools/bake-montage.mjs` bakes its two fighters again (`montage/data/`), from the engine and the cast. It needs Playwright, or `PLAYWRIGHT` set to where it is.
 - `?renderer=webgl` forces WebGL 2; `?lowres` draws at one pixel per CSS pixel.
 
 Each skater is posed in a worker of his own. Within reach of each other the two workers trade poses first, and both work out how two bodies can stand there without either being in the other (`src/apart.js`).
