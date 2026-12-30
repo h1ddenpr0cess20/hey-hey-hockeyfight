@@ -19,6 +19,7 @@
     "madness-engine": "github:h1ddenpr0cess20/madness-engine#64e0aa25e8f75c4d4e6aa7360b02d6c197998eee"
   },
   "devDependencies": {
+    "meshoptimizer": "1.3.0",
     "vite": "^7.1.0"
   }
 }

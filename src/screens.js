@@ -1,8 +1,7 @@
 /** Every menu: each an element and what it does with a direction or a button, so keys, pads and a mouse all work it. */
 import { h, list, cycle, esc } from './ui.js';
-import { emblem } from 'madness-engine/people/athlete/art';
-import { paintGem } from './crests.js';
-import { CAST, TEAM_COLORS, UNIFORMS, isUnlocked } from './cast.js';
+import { badge } from './crests.js';
+import { CAST, TEAM_COLORS, isUnlocked } from './cast.js';
 import { FINISHERS, finisherById } from './moves.js';
 import { DIFFICULTIES, GRAPHICS, TIMES, buy, freshSave } from './save.js';
 
@@ -35,15 +34,6 @@ export function mainMenu(game) {
   const el = h('div', { class: 'screen main-menu' }, h('div', { class: 'head', style: 'margin-bottom:26px' }, logo(true), purse(save)), menu.el,
     h('div', { class: 'foot shade', style: 'margin-top:0', html: `<span class="keys">${kbd(game.label('start'))} choose ${kbd(game.label('back'))} back &nbsp; </span>Record ${save.record.wins}–${save.record.losses}` }));
   return { el, ...steer(game, menu, () => game.title()) };
-}
-
-function badge(club) {
-  const { Crest } = UNIFORMS[club], main = TEAM_COLORS[club];
-  const ink = ['Polars', 'Pond'].includes(club) ? '#101828' : '#ffffff';
-  if (Crest !== 'Gem') return emblem(96, Crest, { fill: ink, edge: main });
-  const gem = h('canvas', { width: 96, height: 96 });
-  paintGem(gem, { Jersey: main, Crest: ink, Numbers: ink });
-  return gem;
 }
 
 /** The roster, and whoever the cursor is on. `onPick(def)`. */

@@ -1,3 +1,18 @@
+import { emblem } from 'madness-engine/people/athlete/art';
+import { TEAM_COLORS, UNIFORMS, PRACTICE } from './cast.js';
+
+// Use the same art for the selection card and for both sets of bench uniforms.
+export function badge(club, practice = false) {
+  const { Crest } = UNIFORMS[club];
+  const main = practice ? PRACTICE.Jersey : TEAM_COLORS[club];
+  const ink = practice ? PRACTICE.Crest : ['Polars', 'Pond'].includes(club) ? '#101828' : '#ffffff';
+  if (Crest !== 'Gem') return emblem(128, Crest, { fill: ink, edge: main });
+  const gem = document.createElement('canvas');
+  gem.width = gem.height = 128;
+  paintGem(gem, { Jersey: main, Crest: ink, Numbers: ink });
+  return gem;
+}
+
 /** The Amethysts' cut stone, on the same canvas patches the engine fits to the jersey and helmet. */
 export function paintGem(canvas, { Crest, Numbers, Jersey }) {
   const g = canvas.getContext('2d');

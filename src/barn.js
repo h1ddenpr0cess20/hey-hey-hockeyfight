@@ -7,6 +7,8 @@ import { RINK, along, round } from './plan.js';
 import { geometry, strip, texture } from './rink.js';
 import { DISPLAY, words } from './ads.js';
 import { emblem } from 'madness-engine/people/athlete/art';
+import { TEAM_COLORS, PRACTICE } from './cast.js';
+import { badge } from './crests.js';
 import crowdUrl from './assets/crowd.bin?url';
 
 const HX = RINK.length / 2, HZ = RINK.width / 2;
@@ -22,7 +24,8 @@ async function figures(GFX) {
   const list = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size))), out = new Map();
   for (const f of list) {
     const pos = new Int16Array(buffer, base + f.pos, f.points * 3), nor = new Int8Array(buffer, base + f.nor, f.points * 3), col = new Uint8Array(buffer, base + f.col, f.points * 3);
-    out.set(`${f.who} ${f.pose} ${f.level} ${f.part}`, geometry(GFX, { p: Array.from(pos, (v) => v / 8000), n: Array.from(nor, (v) => v / 127), c: Array.from(col, (v) => (v / 255) ** 2), i: new Uint16Array(buffer, base + f.idx, f.tris * 3) }));
+    const u = f.uv == null ? null : new Float32Array(buffer, base + f.uv, f.points * 2);
+    out.set(`${f.who} ${f.pose} ${f.level} ${f.part}`, geometry(GFX, { u, p: Array.from(pos, (v) => v / 8000), n: Array.from(nor, (v) => v / 127), c: Array.from(col, (v) => (v / 255) ** 2), i: new Uint16Array(buffer, base + f.idx, f.tris * 3) }));
   }
   return out;
 }
@@ -57,7 +60,7 @@ export async function createBarn(GFX, scene, { full = 1 } = {}) {
   {
     const p = [], n = [], i = [], path = round(back - 0.03, 0.6), all = path.at(-1).s;
     for (let k = 0; k < 22; k++) { const s = (k + 0.5) * all / 22, a = along(path, s - 1.1), b = along(path, s + 1.1), o = p.length / 3; for (const q of [a, b]) for (const y of [backY - 0.3, backY + 1.9]) { p.push(q.x, y, q.z); n.push(q.nx, 0, q.nz); } i.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
-    put(new GFX.Mesh(geometry(GFX, { p, n, i }), new GFX.MeshBasicMaterial({ name: 'doors', color: new GFX.Color('#c8924e') })));
+    put(new GFX.Mesh(geometry(GFX, { p, n, i }), new GFX.MeshBasicMaterial({ name: 'doors', color: new GFX.Color('#765339') })));
   }
   // Aisles: lit edges to the steps, every so far.
   const AISLE = 9.2;
@@ -73,7 +76,7 @@ export async function createBarn(GFX, scene, { full = 1 } = {}) {
   const blocks = new Map();
   const blockOf = (q, name) => { const key = `${name} ${Math.floor((Math.atan2(q.z * 1.6, q.x) + Math.PI) / (Math.PI / 5))}`; if (!blocks.has(key)) blocks.set(key, { fans: [], seats: [], name, x: 0, z: 0 }); return blocks.get(key); };
   for (const t of tiers) {
-    const all = t.path.at(-1).s, n = Math.floor(all / 0.56), level = t.name === 'upper' ? 'high' : t.r < 3 ? 'near' : 'far';
+    const all = t.path.at(-1).s, n = Math.floor(all / 0.62), level = t.name === 'upper' ? 'high' : t.r < 3 ? 'near' : 'far';
     for (let k = 0; k < n; k++) {
       const s = (k + 0.5) * all / n, q = along(t.path, s), bank = blockOf(q, t.name);
       if ((s / all * Math.round(all / AISLE)) % 1 < 1.2 / AISLE) continue;
@@ -83,7 +86,7 @@ export async function createBarn(GFX, scene, { full = 1 } = {}) {
       bank.seats.push([q.x, t.y, q.z, yaw]);
       if (rand() > (t.name === 'upper' ? 0.8 : 0.94) * full) continue;
       const u = rand();
-      bank.fans.push({ at: [q.x + q.nx * 0.05, t.y, q.z + q.nz * 0.05, yaw + rand(-0.25, 0.25)], who: u < 0.42 ? 'man' : u < 0.7 ? 'capped' : 'woman', level, tint: FANS[Math.floor(rand(0, FANS.length))], bright: rand(0.3, 0.52) * (t.name === 'upper' ? 0.6 : 1 - t.r * 0.022), size: rand(0.93, 1.06), keen: rand(), stand: rand() < 0.55 ? 'cheer' : 'yell' });
+      bank.fans.push({ at: [q.x + q.nx * 0.05, t.y, q.z + q.nz * 0.05, yaw + rand(-0.25, 0.25)], who: u < 0.32 ? 'varsity' : u < 0.62 ? 'henley' : 'knit', level, tint: FANS[Math.floor(rand(0, FANS.length))], bright: rand(0.26, 0.44) * (t.name === 'upper' ? 0.48 : 1 - t.r * 0.036), tone: rand(0.45, 1.2), size: rand(0.9, 1.035), keen: rand(), stand: rand() < 0.55 ? 'cheer' : 'yell' });
     }
   }
   const color = new GFX.Color(), groups = [];
@@ -103,13 +106,17 @@ export async function createBarn(GFX, scene, { full = 1 } = {}) {
       const meshes = {};
       for (const [pose, order] of [[stand, fans], ['sit', [...fans].reverse()]]) for (const part of ['top', 'rest']) {
         const m = new GFX.InstancedMesh(people.get(`${who} ${pose} ${level} ${part}`), crowdMat[part], fans.length);
-        for (const f of order) { color.set(f.tint); const k = f.bright; m.add(...f.at, f.size, part === 'top' ? [color.r * k * 1.15, color.g * k * 1.15, color.b * k * 1.15] : [k * 1.9, k * 1.7, k * 1.6]); }
+        for (const f of order) {
+          color.set(f.tint);
+          const k = f.bright, skin = k * f.tone;
+          m.add(...f.at, f.size, part === 'top' ? [color.r * k, color.g * k, color.b * k] : [skin * 1.18, skin, skin * 0.94]);
+        }
         m.update();
         // (The first fan up is the first drawn standing, and the last drawn sitting.)
         block.add(m);
         (meshes[pose === 'sit' ? 'sit' : 'up'] ??= []).push(m);
       }
-      parts.push({ fans, ...meshes, beat: rand(0, 7), pace: rand(7.5, 10) });
+      parts.push({ fans, ...meshes, beat: rand(0, 7), pace: rand(7.5, 10), response: rand(3.5, 10), energy: 0.2 });
     }
     groups.push({ ...b, block, parts });
   }
@@ -167,16 +174,35 @@ export async function createBarn(GFX, scene, { full = 1 } = {}) {
   }
 
   // ———— the teams on their benches
-  const team = [];
-  const benchTeam = (n, kit) => {
+  const team = [], patches = new Map();
+  const lines = [{ reaction: 'cheer', seats: [0, 3, 5, 6], threshold: 0.54 }, { reaction: 'yell', seats: [1, 2, 4, 7], threshold: 0.73 }];
+  const gear = { Reds: '#17305c', Lumberjacks: '#4a2a18', Icebreakers: '#12305c', Polars: '#14284f', Pond: '#5b3a22' };
+  const benchTeam = (n, club, practice = false) => {
     const [a, b] = RINK.benches[n], count = 8;
-    for (const pose of ['sit', 'cheer']) for (const part of ['top', 'rest']) {
-      const key = `${n} ${pose} ${part}`;
+    const patch = practice ? club + ' practice' : club;
+    if (!patches.has(patch)) patches.set(patch, texture(GFX, badge(club, practice)));
+    for (const line of lines) for (const pose of ['sit', line.reaction]) for (const part of ['top', 'gear', 'rest', 'crest']) {
+      const key = `${n} ${line.reaction} ${pose} ${part}`;
       let m = team.find((t) => t.key === key)?.mesh;
-      if (!m) { m = new GFX.InstancedMesh(people.get(`player ${pose} near ${part}`), crowdMat[part], count); team.push({ key, pose, mesh: m, x: (a + b) / 2 }); root.add(m); m.castShadow = false; }
+      if (!m) {
+        const material = part === 'crest' ? std('#ffffff', { name: 'bench crest', alphaTest: 0.5 }) : crowdMat[part] ?? crowdMat.top;
+        m = new GFX.InstancedMesh(people.get(`player ${pose} near ${part}`), material, line.seats.length);
+        team.push({ key, pose, threshold: line.threshold, phase: n + line.threshold * 12, mesh: m, x: (a + b) / 2 });
+        root.add(m);
+        m.castShadow = false;
+      }
+      if (part === 'crest') m.material.map = patches.get(patch);
       m.count = 0;
-      color.set(kit);
-      for (let k = 0; k < count; k++) m.add(a + (b - a) * (k + 0.75) / (count + 0.5), 0.2 + (pose === 'sit' ? 0.02 : 0.04), HZ + (pose === 'sit' ? 0.86 : 0.55), Math.PI + (((k * 37) % 10) - 5) * 0.06, 1, part === 'top' ? [color.r * 0.8, color.g * 0.8, color.b * 0.8] : [0.72, 0.7, 0.68]);
+      const jersey = practice ? PRACTICE.Jersey : TEAM_COLORS[club];
+      const pants = practice ? PRACTICE.Pants : gear[club] ?? '#17181c';
+      color.set(part === 'gear' ? pants : jersey);
+      for (const k of line.seats) {
+        // Keep the four layers aligned through each pose.
+        const shade = 0.8 - (k * 5 % 7) * 0.057;
+        const tint = part === 'rest' ? [shade, shade * 0.96, shade * 0.92] : part === 'crest' ? null : [color.r, color.g, color.b];
+        m.add(a + (b - a) * (k + 0.75) / (count + 0.5), pose === 'sit' ? 0.22 : 0.24,
+          HZ + (pose === 'sit' ? 0.86 : 0.55), Math.PI + ((k * 37 % 10) - 5) * 0.048, 0.95 + (k * 3 % 8) * 0.012, tint);
+      }
       m.update();
     }
   };
@@ -222,31 +248,33 @@ export async function createBarn(GFX, scene, { full = 1 } = {}) {
       words(g, period, 150, 540, 250, 66, { fill: '#cfd6de' }); words(g, 'FIGHT!', 874, 540, 250, 66, { fill: '#cfd6de' });
       faceMap.needsUpdate = true;
     },
-    benches(home, away) { benchTeam(0, home); benchTeam(1, away); },
+    benches(home, away) { benchTeam(0, home); benchTeam(1, away, home === away); },
     /** Once a frame. `eye` is where the camera is: a block it is in the middle of is not drawn. */
     update(dt, eye) {
       time += dt;
       noise += (want - noise) * (1 - Math.exp(-dt * (noise > want ? 0.5 : 2)));
       const outside = Math.abs(eye.x) > HX - 0.5 || Math.abs(eye.z) > HZ - 0.5;
-      // (Nobody on a bench stands in front of the camera when it is in there with them.)
-      for (const t of team) t.mesh.visible = !(outside && eye.z > 0 && Math.abs(eye.x - t.x) < 9);
       for (const g of groups) {
         const d = Math.hypot(g.x - eye.x, g.z - eye.z);
         g.block.visible = !(outside && d < 24 && (g.name === 'lower' || eye.y > 5));
         if (!g.block.visible) continue;
         for (const p of g.parts) {
-          let up = 0;
-          // (Sorted by how keen they are: everyone keener than this is up.)
-          const edge = noise * noise * 1.05;
+          // A big hit raises the sound immediately. Let sections get to their feet at different speeds.
+          p.energy += (noise - p.energy) * (1 - Math.exp(-dt * p.response));
+          const edge = p.energy * p.energy * 1.05;
           let lo = 0, hi = p.fans.length;
           while (lo < hi) { const m = (lo + hi) >> 1; if (p.fans[m].keen < edge) lo = m + 1; else hi = m; }
-          up = lo;
-          for (const m of p.up) { m.count = up; m.visible = up > 0; m.position.y = Math.max(0, Math.sin(time * p.pace + p.beat)) * 0.1 * noise; }
+          const up = lo;
+          for (const m of p.up) { m.count = up; m.visible = up > 0; m.position.y = Math.max(0, Math.sin(time * p.pace + p.beat)) * 0.075 * p.energy; }
           for (const m of p.sit) { m.count = p.fans.length - up; m.visible = m.count > 0; m.position.y = 0.012 * Math.sin(time * 2.1 + p.beat); }
         }
       }
-      const cheering = noise > 0.62;
-      for (const t of team) { t.mesh.visible = (t.pose === 'cheer') === cheering; t.mesh.position.y = cheering ? Math.abs(Math.sin(time * 7 + t.key.charCodeAt(0))) * 0.07 : 0; }
+      for (const t of team) {
+        const cheering = noise > t.threshold;
+        const inBench = outside && eye.z > 0 && Math.abs(eye.x - t.x) < 9;
+        t.mesh.visible = !inBench && (t.pose !== 'sit') === cheering;
+        t.mesh.position.y = cheering ? Math.abs(Math.sin(time * 7 + t.phase)) * 0.07 : 0;
+      }
       ribbonMap.offset.x = (time * 0.03) % 1;
       let changed = false;
       flashing.forEach((f, k) => {
@@ -258,7 +286,7 @@ export async function createBarn(GFX, scene, { full = 1 } = {}) {
   };
   barn.ribbon('HEY, HEY, HOCKEY FIGHT!');
   barn.board({ home: { name: 'HOME', wins: 0, color: '#b3182a', health: 1 }, away: { name: 'AWAY', wins: 0, color: '#14284f', health: 1 }, time: '5:00', period: '1ST' });
-  barn.benches('#b3182a', '#14284f');
+  barn.benches('Reds', 'Icebreakers');
   return barn;
 }
 export { DISPLAY };

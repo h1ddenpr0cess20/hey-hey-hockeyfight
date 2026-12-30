@@ -101,7 +101,7 @@ npm run build
 - `npm test` runs the unit tests: the cast and the save, the rules of a fight, whole fights headless, posing two men together, and keeping two bodies out of each other.
 - `node tools/sim.mjs random random 300 veteran` fights computer-controlled fights headless and reports how they went.
 - `node tools/portraits.mjs` takes the cast's portraits again, from a running dev server.
-- `node tools/bake-crowd.mjs` bakes the crowd's movements again.
+- `node tools/bake-crowd.mjs` regenerates the animated stands and team benches from the skater and hockey player models.
 - `?renderer=webgl` forces WebGL 2; `?lowres` draws at one pixel per CSS pixel.
 
 Each skater is posed in a worker of his own. Within reach of each other the two workers trade poses first, and both work out how two bodies can stand there without either being in the other (`src/apart.js`).

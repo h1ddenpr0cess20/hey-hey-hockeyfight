@@ -213,7 +213,7 @@ async function startFight(cfg) {
   hud.setup([A, B], rounds, cfg.mode === 'versus' ? ['Player one', 'Player two'] : []);
   hud.show(true); hud.film(true); hud.tale(true);
   lacing.classList.add('on');
-  barn.benches(TEAM_COLORS[A.from], A.from === B.from ? '#8b939c' : TEAM_COLORS[B.from]);
+  barn.benches(A.from, B.from);
   barn.ribbon(`${A.short.toUpperCase()} VS ${B.short.toUpperCase()}`);
   waiting = { t: 0 };
   let entries;
