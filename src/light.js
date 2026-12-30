@@ -26,3 +26,13 @@ dress.stage = {
   },
   shadowSize: 2048,
 };
+
+// Keep the rink's own mirror under the ice. Only High takes another depth pass for contact shadows.
+export function setPicture(renderer, quality) {
+  renderer.picture = quality === 'low' ? null : {
+    tone: 'neutral', exposure: 1.08, bloom: 0.035, contrast: 1.06, saturation: 1.06,
+    shadows: '#a8c7ef', highlights: '#fff8ee', vignette: 0.19, sharpen: 0.22,
+    spread: 5, reflections: false,
+    occlusion: quality === 'high' ? { radius: 0.28, strength: 0.85 } : false,
+  };
+}

@@ -2,7 +2,7 @@
  * The bodies. One takes seconds to build, so the last few are kept, gear picked up and faces wiped between fights, and the
  * rest let go. Two of the same man (or two teams in the same sweaters) are told apart by a practice sweater.
  */
-import { PRACTICE } from './cast.js';
+import { PRACTICE, UNIFORMS } from './cast.js';
 import { createSkater } from './skater.js';
 
 const KEEP = 3;
@@ -24,7 +24,7 @@ export function createRoster(GFX, scene, { mirror = scene } = {}) {
       if (!e) {
         for (const old of [...all.values()].filter((x) => !x.busy).sort((a, b) => a.used - b.used).slice(0, Math.max(0, all.size - KEEP + 1))) { all.delete(old.key); old.ready.then(() => old.skater.dispose(), () => {}); }
         const design = practice ? { ...def.design, colors: { ...def.design.colors, ...PRACTICE } } : def.design;
-        all.set(key, e = add(key, { design, twig: { shoots: def.shoots } }));
+        all.set(key, e = add(key, { design, crest: UNIFORMS[def.from].Crest, twig: { shoots: def.shoots } }));
       }
       e.used = clock++; e.busy++;
       await e.ready;

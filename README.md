@@ -21,7 +21,11 @@ npm run dev
 - **Locker Room**: finishers, paid for in penalty minutes served.
 - **Options**: difficulty, periods to win, period length, volume, blood, screen shake, the referee and graphics.
 
+Medium and High add color grading, bloom and sharpening. High adds contact shadows. Low skips those effects. Hits on the glass, gloves and helmets move with the skaters in the stereo field as you turn the camera.
+
 ## The cast
+
+Twelve of the fifteen fighters are available from the start. Each club wears its own crest. In a same-team matchup, the second player keeps the club crest on a gray practice sweater.
 
 | Fighter | Title | Team |
 | --- | --- | --- |
@@ -34,6 +38,9 @@ npm run dev
 | Danny Moretti | Low Bridge | Reds |
 | Kid Halvorsen | Undrafted | Icebreakers |
 | Red Fennimore | Laundry Service | Lumberjacks |
+| Leon Rivers | The Night Bus | Amethysts |
+| Kenji Sato | The Receipt | Embers |
+| Ned Doyle | The Harbor Master | Polars |
 
 Met by winning the Season:
 

@@ -1,6 +1,8 @@
 /** Every menu: each an element and what it does with a direction or a button, so keys, pads and a mouse all work it. */
 import { h, list, cycle, esc } from './ui.js';
-import { CAST, TEAM_COLORS, isUnlocked } from './cast.js';
+import { emblem } from 'madness-engine/people/athlete/art';
+import { paintGem } from './crests.js';
+import { CAST, TEAM_COLORS, UNIFORMS, isUnlocked } from './cast.js';
 import { FINISHERS, finisherById } from './moves.js';
 import { DIFFICULTIES, GRAPHICS, TIMES, buy, freshSave } from './save.js';
 
@@ -35,6 +37,15 @@ export function mainMenu(game) {
   return { el, ...steer(game, menu, () => game.title()) };
 }
 
+function badge(club) {
+  const { Crest } = UNIFORMS[club], main = TEAM_COLORS[club];
+  const ink = ['Polars', 'Pond'].includes(club) ? '#101828' : '#ffffff';
+  if (Crest !== 'Gem') return emblem(96, Crest, { fill: ink, edge: main });
+  const gem = h('canvas', { width: 96, height: 96 });
+  paintGem(gem, { Jersey: main, Crest: ink, Numbers: ink });
+  return gem;
+}
+
 /** The roster, and whoever the cursor is on. `onPick(def)`. */
 export function selectScreen(game, { title, startId, onPick, onBack, two = false, note = '', player = 'p1' }) {
   let index = Math.max(0, CAST.findIndex((c) => c.id === startId));
@@ -52,13 +63,14 @@ export function selectScreen(game, { title, startId, onPick, onBack, two = false
     const c = CAST[index];
     info.style.setProperty('--team', TEAM_COLORS[c.from]);
     if (!open(c)) { const n = c.unlock - save.titles; info.innerHTML = `<h2>???</h2><h3>Scratched</h3><p>${c.boss ? 'He is waiting at the end of the season. ' : ''}Win ${n === 1 ? 'a season' : `${n} seasons`}, with anyone, to have him in the lineup.</p>`; return; }
-    info.innerHTML = `<h2>${esc(c.name)}</h2><h3>${esc(c.title)}</h3><p>${esc(c.blurb)}</p><div class="stats"><span>Toughness</span>${meter(c.health * c.chin / 100, 0.75, 1.4)}<span>Speed</span>${meter(c.speed)}<span>Power</span>${meter(c.power)}<span>Wind</span>${meter(c.lungs, 0.75, 1.35)}<span>Weight</span>${meter(c.weight, 0.75, 1.4)}</div>`;
+    info.innerHTML = `<h2>${esc(c.name)}</h2><h3>${esc(c.title)} · ${esc(c.from)} #${c.design.number}</h3><p>${esc(c.blurb)}</p><div class="stats"><span>Toughness</span>${meter(c.health * c.chin / 100, 0.75, 1.4)}<span>Speed</span>${meter(c.speed)}<span>Power</span>${meter(c.power)}<span>Wind</span>${meter(c.lungs, 0.75, 1.35)}<span>Weight</span>${meter(c.weight, 0.75, 1.4)}</div>`;
+    info.prepend(badge(c.from));
   }
   function pick() { const c = CAST[index]; if (!open(c)) { game.sound.nope(); return; } game.sound.select(); onPick(c); }
   draw();
   const step = (by) => { index = (index + by + CAST.length) % CAST.length; game.sound.move(); draw(); };
   return {
-    el: h('div', { class: 'screen' }, head(title, two ? null : purse(save)), h('div', { class: 'cols' }, grid, info), h('div', { class: 'foot shade', html: `${esc(note)} <span class="keys">${kbd(game.label('start', player))} pick ${kbd(game.label('back', player))} back</span>` })),
+    el: h('div', { class: 'screen selection' }, head(title, two ? null : purse(save)), h('div', { class: 'cols' }, grid, info), h('div', { class: 'foot shade', html: `${esc(note)} <span class="keys">${kbd(game.label('start', player))} pick ${kbd(game.label('back', player))} back</span>` })),
     dim: true,
     nav(dir) { const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length || 4; step({ left: -1, right: 1, up: -cols, down: cols }[dir]); },
     press(name) { if (name === 'start') { pick(); return true; } if (name === 'back') { game.sound.back(); onBack(); return true; } return false; },
