@@ -65,7 +65,7 @@ export const CAST = Object.freeze([
   { id: 'rivers', name: 'Leon Rivers', short: 'Rivers', title: 'The Night Bus', from: 'Amethysts', hue: '#8a4fd8', shoots: 'left', style: { check: 1.8, cover: 1.45, grab: 0.55 }, taunt: 'wave',
     blurb: 'Drives the last bus home from the rink. Knows where every player gets off. Sometimes it is a stop early.',
     health: 99, speed: 1.09, power: 0.96, chin: 0.97, lungs: 1.24, weight: 1.04,
-    design: { team: 'Amethysts', number: 38, nameplate: 'RIVERS', hairStyle: 'locs', beard: 'stubble', eyes: 'brown', features: build(0.12, 0.05, 1.92, { Jaw: -0.18, 'Eye tilt': 0.35, 'Nose width': 0.3, 'Lip volume': 0.4, Smile: 0.25, Age: 0.26 }), gear: skater({ Helmet: 'Matte', Letter: 'A', Face: 'Visor', 'Visor tint': 'Ice', Pads: 'Light' }), colors: { Skin: '#a56a4f', Hair: '#211517', Eyes: '#91633c' } } },
+    design: { team: 'Amethysts', number: 38, nameplate: 'RIVERS', hairStyle: 'locs', beard: 'stubble', eyes: 'brown', features: build(0.12, 0.05, 1.92, { Jaw: -0.18, 'Eye tilt': 0.35, 'Nose width': 0.3, 'Lip volume': 0.4, Smile: 0.25, Age: 0.26 }), gear: skater({ Helmet: 'Matte', Letter: 'A', Face: 'Visor', Pads: 'Light' }), colors: { Skin: '#a56a4f', Hair: '#211517', Eyes: '#91633c' } } },
   { id: 'sato', name: 'Kenji Sato', short: 'Sato', title: 'The Receipt', from: 'Embers', hue: '#ff6a1c', shoots: 'right', style: { cover: 1.85, heavy: 1.35, check: 0.5 }, taunt: 'bow',
     blurb: 'Keeps a notebook of every cheap shot he takes. Tonight he has a bookmark in the middle of March.',
     health: 94, speed: 1.04, power: 1.08, chin: 0.94, lungs: 1.14, weight: 0.94,
