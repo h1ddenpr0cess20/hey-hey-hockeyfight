@@ -1,4 +1,5 @@
-/** Every sound in the barn, made on the spot (the engine's audio.js: no recordings): fists, steel, boards, horn, and the crowd. */
+/** Engine-synthesized rink effects and score, with recorded play-by-play. */
+import { createAnnouncer } from './announcer.js';
 import { createAudio } from 'madness-engine/audio';
 import { createScore } from './music.js';
 
@@ -19,6 +20,7 @@ const point = (f, y) => f && { x: f.x, y, z: f.z };
 export function createSound(settings) {
   let wanted = null, playing = null, score = null, heat = 0, crowd = null, level = 0.1;
   const audio = createAudio({ storageKey: 'hey-hey-hockeyfight.muted', glue: true, space: 'hall', volume: { music: settings.music, sfx: settings.sfx }, onWake: () => { begin(); if (wanted) play(wanted); } });
+  const announcer = createAnnouncer(audio, settings.announcer);
   function hit(key, fighter, level = 1, y = 1.3, at = 0) {
     const [material, hard, size, gain] = hits[key];
     audio.hit(material, { hard, size, reach: 5, gain: gain * level, position: point(fighter, y), at });
@@ -47,12 +49,12 @@ export function createSound(settings) {
   const glide = (param, v, k = 0.2) => param.setTargetAtTime(v, audio.ctx.currentTime, k);
 
   const s = {
-    audio, wake: () => audio.wake(), music: play,
+    audio, announcer, wake: () => audio.wake(), music: play,
     heat(v) { heat = v; score?.heat(v); },
     stopMusic(fade) { wanted = playing = null; score?.stop(fade); },
     riff(id, delay) { if (audio.ctx) { score ??= createScore(audio.ctx, audio.music, audio.noise); score.riff(id, delay); } },
     setVolume: (which, v) => audio.setVolume(which, v),
-    toggleMute: () => audio.setMuted(!audio.muted),
+    toggleMute() { audio.setMuted(!audio.muted); announcer.muteChanged(); },
     /** How loud they are, 0..1; higher in the throat, the louder. */
     crowd(v) { level = v; if (crowd) { glide(crowd.out.gain, 0.02 + 0.3 * v * v + 0.05 * v, 0.35); for (const c of crowd.voices) glide(c.f.frequency, c.freq * (0.85 + 0.45 * v), 0.4); } },
     /** All at once: "ohhh", for a big one. */

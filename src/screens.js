@@ -88,7 +88,7 @@ export function optionsScreen(game, onBack) {
   const menu = list([
     turn('Difficulty', 'difficulty', Object.keys(DIFFICULTIES), (v) => DIFFICULTIES[v].name),
     turn('Periods to win', 'rounds', [1, 2, 3], String), turn('Period length', 'time', TIMES, (v) => (v ? `${v} seconds` : 'No clock')),
-    flip('Blood', 'blood'), flip('Referee', 'referee'), flip('Screen shake', 'shake'), level('Music', 'music'), level('Effects', 'sfx'),
+    flip('Blood', 'blood'), flip('Referee', 'referee'), flip('Screen shake', 'shake'), level('Music', 'music'), level('Effects', 'sfx'), level('Announcer', 'announcer'),
     turn('Graphics', 'graphics', Object.keys(GRAPHICS), (v) => GRAPHICS[v].name),
     { label: () => (erase ? 'Sure? Everything goes' : 'Erase save'), value: () => (erase ? 'Again to erase' : ''), pick() { if (!erase) { erase = true; return; } erase = false; Object.assign(game.save, freshSave()); set(); } },
     { label: 'Back', pick: onBack },
