@@ -65,16 +65,15 @@ export function createSound(settings) {
     stomp() { for (const [at, clap] of [[0, 0], [0.36, 0], [0.72, 1]]) { if (clap) for (let i = 0; i < 4; i++) burst({ at: at + rand(0, 0.03), length: 0.07, type: 'bandpass', freq: rand(1100, 1900), q: 1.4, gain: 0.12 }); else { tone({ at, freq: 74, to: 46, length: 0.2, type: 'sine', gain: 0.3 }); burst({ at, length: 0.12, type: 'lowpass', freq: 380, gain: 0.22 }); } } },
 
     swing,
-    /** A fist landing: a dull thud through the body, the smack of skin on skin over it, and never twice the same. */
-    punch(heavy, fighter) {
-      const [material, hard, size, gain] = hits[heavy ? 'heavy' : 'light'], k = rand(0.8, 1.1);
-      audio.hit(material, { hard, size, reach: 5, gain: gain * k, rate: rand(0.9, 1.07), position: point(fighter, 1.3) });
-      // The smack: short and bright, a little higher or lower each time, with the knuckles a few milliseconds behind.
-      burst({ length: heavy ? rand(0.016, 0.024) : rand(0.01, 0.016), type: 'bandpass', freq: rand(1600, 2900), q: rand(0.7, 1.1), gain: (heavy ? 0.42 : 0.3) * k });
-      burst({ at: rand(0.003, 0.009), length: 0.008, type: 'highpass', freq: rand(3800, 5200), gain: (heavy ? 0.12 : 0.08) * k });
-      // The weight: muffled and over almost at once. A heavy one lands in the chest.
-      burst({ length: heavy ? rand(0.11, 0.15) : rand(0.06, 0.09), type: 'lowpass', freq: heavy ? rand(240, 320) : rand(320, 420), gain: (heavy ? 0.5 : 0.3) * k, sweep: heavy ? 110 : 160 });
-      if (heavy) tone({ freq: rand(62, 76), to: rand(48, 56), length: rand(0.09, 0.12), type: 'sine', gain: 0.3 * k, attack: 0.002 });
+    /** A blow landing: the smack of it, and the dull give of the body behind it. Noise only, never a pitch, so that it is a hit and not a drum. */
+    punch(heavy) {
+      const k = rand(0.8, 1.1);
+      // The smack: short and bright, a little higher or lower each time.
+      burst({ length: heavy ? rand(0.018, 0.026) : rand(0.012, 0.018), type: 'bandpass', freq: rand(1500, 2600), q: rand(0.6, 0.9), gain: (heavy ? 0.6 : 0.42) * k });
+      burst({ length: 0.01, type: 'highpass', freq: rand(3500, 5000), gain: (heavy ? 0.22 : 0.14) * k });
+      // The thud: muffled, and over almost at once. A heavy one goes deeper.
+      burst({ at: 0.003, length: heavy ? rand(0.09, 0.13) : rand(0.05, 0.08), type: 'lowpass', freq: heavy ? rand(380, 520) : rand(520, 700), q: 0.5, gain: (heavy ? 0.75 : 0.45) * k, sweep: heavy ? 180 : 260 });
+      if (heavy) burst({ at: 0.006, length: rand(0.06, 0.09), type: 'lowpass', freq: rand(140, 190), q: 0.4, gain: 0.5 * k });
     },
     block(fighter) { hit('guard', fighter); tone({ freq: 120, to: 70, length: 0.09, type: 'sine', gain: 0.18 }); },
     slip() { burst({ length: 0.2, type: 'bandpass', freq: 1300, q: 1.6, gain: 0.26, sweep: 380 }); jingle([79, 86], { step: 0.05, type: 'triangle', length: 0.18, gain: 0.07 }); },
