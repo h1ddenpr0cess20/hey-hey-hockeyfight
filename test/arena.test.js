@@ -32,14 +32,9 @@ test('impacts stay where they happened even after the skater moves', () => {
   assert.equal(sound.audio.ctx, null, 'no audio context before a gesture');
 });
 
-test('no two punches land quite alike, and each lands where it hit', () => {
+test('a punch is a hit, not a drum: no tuned impact under it', () => {
   const sound = createSound({ music: 0.5, sfx: 1 }), events = [];
   sound.audio.hit = (material, options) => events.push({ material, ...options });
-  const fighter = { x: 2, z: -1 };
-  for (let i = 0; i < 6; i++) sound.punch(i % 2 === 1, fighter);
-  assert.ok(events.every((e) => e.material === 'body' && e.position.x === 2 && e.position.z === -1));
-  assert.ok(events.every((e) => e.rate >= 0.9 && e.rate <= 1.07));
-  assert.ok(new Set(events.map((e) => e.rate)).size > 1, 'the pitch moves from punch to punch');
-  const [light, heavy] = [events.filter((_, i) => i % 2 === 0), events.filter((_, i) => i % 2 === 1)];
-  assert.ok(Math.max(...light.map((e) => e.gain)) < Math.min(...heavy.map((e) => e.gain)), 'a jab is softer than a big one');
+  for (let i = 0; i < 6; i++) sound.punch(i % 2 === 1, { x: 0, z: 0 });
+  assert.deepEqual(events, []);
 });
