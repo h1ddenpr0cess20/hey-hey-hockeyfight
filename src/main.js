@@ -319,7 +319,7 @@ function onEvent(name, d) {
     case 'frenzy': pop(d, 'The Frenzy', '#ffd23a'); barn.pop(0.8); barn.ribbon('THE FRENZY!'); sound.roar(); sound.riff('rally'); break;
     case 'taunt': sound.taunt(); barn.pop(0.35); break;
     case 'ko':
-      sound.knockout();
+      sound.audio.duck({ to: 0.42, hold: 0.25, back: 0.75 });
       sound.punch(true, d.b); sound.horn(); sound.roar(); fight.hitstop = 0.16; shake(0.18); barn.pop(1); barn.ribbon('GOODNIGHT!');
       cutOpen(d.a, d.b, 1); rumble(d.b, 1, 1, 500);
       later(1.1, () => { if (d.b.downed) { sound.fall(); if (save.settings.blood) fx.pool(...headAt(d.b)); } });

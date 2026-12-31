@@ -1,7 +1,7 @@
 import { CALLS } from './calls.js';
 
 // Only one download, after audio unlock. A missing recording must never block a fight.
-export function createAnnouncer(audio, mix, volume = 0.8) {
+export function createAnnouncer(audio, volume = 0.8) {
   let bank, loading, voice;
   function load() {
     if (!audio.ctx || !volume || audio.muted || loading || bank) return;
@@ -10,35 +10,26 @@ export function createAnnouncer(audio, mix, volume = 0.8) {
         if (!response.ok) throw new Error('Commentary unavailable');
         return response.arrayBuffer();
       })
-      .then((data) => {
-        // Keep the mono recording at its native rate. Only the short line in
-        // play needs to be resampled to the device rate by the source node.
-        let decoder = audio.ctx;
-        if (globalThis.OfflineAudioContext) {
-          try { decoder = new OfflineAudioContext(1, 1, 24000); } catch { /* device decoder */ }
-        }
-        return decoder.decodeAudioData(data);
-      })
+      .then((data) => audio.ctx.decodeAudioData(data))
       .then((buffer) => { bank = buffer; })
       .catch(() => { loading = null; });
   }
   audio.onWake(load);
   function play([offset, length]) {
-    if (!bank || !volume || audio.muted || audio.ctx.state !== 'running') return false;
+    if (!bank || !volume || audio.muted || audio.sfx.gain.value < 0.001 || audio.ctx.state !== 'running') return false;
     // Extract just this line. The engine handles mixing, limiting, spatial effects and mute.
     const rate = bank.sampleRate, first = Math.round(offset * rate / 1000);
     const samples = bank.getChannelData(0).subarray(first, first + Math.round(length * rate / 1000));
     const clip = audio.ctx.createBuffer(1, samples.length, rate);
     clip.copyToChannel(samples, 0);
-    voice = audio.play(clip, { gain: volume * 1.6, at: 0.08, out: mix.voice });
-    mix.speaking(length / 1000);
+    voice = audio.play(clip, { gain: volume * 1.6, at: 0.08 });
+    audio.duck({ to: 0.38, hold: length / 1000, back: 0.38 });
     return true;
   }
   const desk = createCommentary(audio.now, play);
   function stop() {
     voice?.stop(0.01);
     voice = null;
-    mix.release();
     desk.clear();
   }
   return {
