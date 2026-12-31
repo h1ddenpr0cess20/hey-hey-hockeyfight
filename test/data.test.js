@@ -109,3 +109,11 @@ test('the new skaters can start immediately and resume from a save', () => {
     assert.deepEqual(s.champions, [id]);
   }
 });
+
+test('the cast wears a spread of haircuts, with no one style crowding the rest', () => {
+  const counts = {};
+  for (const { design } of CAST) counts[design.hairStyle] = (counts[design.hairStyle] ?? 0) + 1;
+  assert.ok(Object.keys(counts).length >= 12, JSON.stringify(counts));
+  for (const [style, n] of Object.entries(counts)) assert.ok(n <= 2, `${style} is worn ${n} times`);
+  for (const style of ['curls', 'mohawk']) assert.ok((counts[style] ?? 0) <= 1, `${style} is worn ${counts[style]} times`);
+});
