@@ -23,7 +23,7 @@ npm run dev
 
 Medium and High add color grading, bloom and sharpening. High adds contact shadows. Low skips those effects. Hits on the glass, gloves and helmets move with the skaters in the stereo field as you turn the camera.
 
-127 recorded calls cover all 15 players, from the glove drop to a last-second comeback. The announcer can call a hip check, a flying helmet, a Frenzy or a specific finisher. Calls rotate across rematches and the music dips briefly under each line. In Options, set **Announcer** to zero to keep just the rink sounds and music. **Effects** controls the whole rink mix, including the announcer.
+127 recorded calls cover all 15 players, from the glove drop to a last-second comeback. The announcer can call a hip check, a flying helmet, a Frenzy or a specific finisher. Calls rotate across rematches. In Options, set **Announcer** to zero to keep just the rink sounds and music. **Effects** controls the crowd and rink sounds independently of the announcer. The crowd and music dip briefly during calls. The master mute silences all three.
 
 ## The cast
 
