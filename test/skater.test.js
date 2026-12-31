@@ -114,3 +114,22 @@ test('a practice sweater changes colors without losing the custom crest', async 
     roster.release(await pending);
   }
 });
+
+test('while paired poses are in flight, both skaters and both reflections track the latest turn', () => {
+  const a = man(), b = man();
+  link(a.s, b.s);
+  const frame = (x) => {
+    const pair = pairOf();
+    a.s.pose({}, [x, x, x], { pair });
+    b.s.pose({}, [-x, -x, -x], { pair, first: false });
+  };
+  frame(0.1); a.answer(); b.answer();
+  frame(0.2); a.answer();
+  frame(0.3); frame(0.4); b.answer();
+  for (const [skater, x] of [[a.s, 0.4], [b.s, -0.4]]) {
+    for (const g of [skater.group, skater.mirror]) {
+      assert.deepEqual([g.position.x, g.position.z, g.rotation.y], [x, x, x]);
+    }
+    assert.deepEqual(skater.stood.root, [x, x, x]);
+  }
+});

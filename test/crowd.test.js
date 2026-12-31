@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as GFX from 'madness-engine/gfx';
+import { crowdView } from '../src/crowd-view.js';
 import { readFileSync } from 'node:fs';
 
 const data = readFileSync(new URL('../src/assets/crowd.bin', import.meta.url));
@@ -41,4 +43,32 @@ test('each bench pose carries its own UV-mapped club patch, sweater and gear', (
     assert.ok(uv.every(Number.isFinite));
     assert.ok(Math.min(...uv) < 0.1 && Math.max(...uv) > 0.9);
   }
+});
+
+test('crowd clipping includes every point of both poses, even at the top of a cheer', () => {
+  for (const m of pieces) {
+    if (!['varsity', 'henley', 'knit'].includes(m.who)) continue;
+    const pos = new Int16Array(data.buffer, data.byteOffset + start + m.pos, m.points * 3);
+    const sit = m.pose === 'sit';
+    for (let i = 0; i < pos.length; i += 3) {
+      const r = Math.hypot(pos[i] / 8000, pos[i + 1] / 8000 - (sit ? 0.65 : 1), pos[i + 2] / 8000);
+      assert.ok(r * 1.035 + (sit ? 0.012 : 0.075) < (sit ? 1 : 1.55));
+    }
+  }
+});
+
+test('trim only offscreen tails, with seated fans in the opposite order', () => {
+  const view = crowdView(GFX), camera = new GFX.PerspectiveCamera(90, 1, 0.1, 100);
+  const fans = [0, 11, 30, 32, 0, 40].map(x => ({ at: [x, 0, -10], size: 1 }));
+  camera.updateMatrixWorld();
+  view.aim(camera);
+  assert.equal(view.count(fans, 3, true), 2);
+  assert.equal(view.count(fans, 3, false), 2);
+  assert.equal(view.count(fans, 0, true), 0);
+  assert.equal(view.count(fans, 6, false), 0);
+  camera.position.x = 30;
+  camera.updateMatrixWorld();
+  view.aim(camera);
+  assert.equal(view.count(fans, 3, true), 3);
+  assert.equal(view.count(fans, 3, false), 3);
 });

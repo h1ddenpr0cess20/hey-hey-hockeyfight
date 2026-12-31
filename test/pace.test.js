@@ -14,3 +14,23 @@ test('frames are evenly spaced whatever the screen, and near sixty a second', ()
     for (const wobble of [0, 0.3]) for (const g of gaps(hz, wobble)) assert.ok(Math.abs(g - 1000 / fps) <= 2 * wobble + 0.01, `${hz} Hz: a gap of ${g} ms`);
   }
 });
+
+test('a missed refresh is spread over three frames without losing time', () => {
+  const p = createPace();
+  const steps = [0, 16, 32, 64, 80, 96, 112].map(t => p.delta(t));
+  assert.equal(steps[0], 0);
+  assert.ok(Math.max(...steps) < 0.022);
+  assert.ok(Math.abs(steps.reduce((a, b) => a + b) - 0.112) < 1e-9);
+  assert.equal(steps.at(-1), 0.016);
+});
+
+test('slow frames still advance the match and a hidden tab never catches up', () => {
+  const p = createPace();
+  p.delta(0);
+  assert.equal(p.delta(350), 0.1);
+  assert.equal(p.delta(700), 0.1);
+  assert.equal(p.delta(716), 0.016);
+  p.reset();
+  assert.equal(p.delta(30000), 0);
+  assert.equal(p.delta(30016), 0.016);
+});
