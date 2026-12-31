@@ -5,6 +5,7 @@
  *
  * The engine paints on canvases and decodes images as a page does, so the two things it asks of a page are stood in for.
  */
+import { blobOf } from './blob-of.js';
 import { paintGem } from './crests.js';
 
 const canvas = () => new OffscreenCanvas(1, 1);
@@ -12,7 +13,7 @@ globalThis.document = { createElement: canvas };
 globalThis.Image = function Image() {
   const c = canvas();
   c.decode = async () => {
-    const bitmap = await createImageBitmap(await (await fetch(c.src)).blob());
+    const bitmap = await createImageBitmap(await blobOf(c.src));
     c.width = bitmap.width; c.height = bitmap.height;
     c.getContext('2d').drawImage(bitmap, 0, 0);
   };
