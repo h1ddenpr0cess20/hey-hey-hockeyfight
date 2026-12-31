@@ -140,6 +140,9 @@ export function createSkater(GFX, { who = 'player', design = {}, crest = null, t
 
   /** Further than this between one frame and the next (meters) and he was put there: he did not skate it. */
   const PUT = 1;
+  /** Shown only once he is posed where he was last put, so that he is never seen for a frame where he stood before (the referee at center ice, as he comes on). */
+  let wanted = false;
+  function seen() { group.visible = mirror.visible = wanted && shownAt === spot; }
   function move(root) {
     stands = root;
     for (const g of [group, mirror]) place(g, root);
@@ -176,6 +179,7 @@ export function createSkater(GFX, { who = 'player', design = {}, crest = null, t
     // (He has gone on since this was asked for. Put somewhere else since, he goes there with the first pose from there.)
     if (sentAt === spot) move(asked ?? d.root); else move(shownAt === sentAt ? stands : d.root);
     shownAt = sentAt;
+    seen();
     send();
   }
   function send() {
@@ -235,7 +239,7 @@ export function createSkater(GFX, { who = 'player', design = {}, crest = null, t
       // (Whatever became of the other half, nobody stands about for it.)
       if (api.held && performance.now() - heldAt > 700) api.settle();
       api.down = down;
-      if (!asked || Math.hypot(root[0] - asked[0], root[1] - asked[1]) > PUT) spot++;
+      if (!asked || Math.hypot(root[0] - asked[0], root[1] - asked[1]) > PUT) { spot++; seen(); }
       asked = root;
       if (shownAt === spot) move(asked);
       want = { state, root, bend, aim, down, clock, pair, first, foe: foe?.stood ?? null };
@@ -259,7 +263,7 @@ export function createSkater(GFX, { who = 'player', design = {}, crest = null, t
     bleed,
     /** Mopped up. */
     clean() { if (clean && skin?.map?.image) { const g = skin.map.image.getContext('2d'); g.clearRect(0, 0, clean.width, clean.height); g.drawImage(clean, 0, 0); skin.map.needsUpdate = true; } },
-    show(on) { group.visible = mirror.visible = on; },
+    show(on) { wanted = on; seen(); },
     dispose() {
       worker.terminate();
       for (const g of [group, mirror]) g.parent?.remove(g);

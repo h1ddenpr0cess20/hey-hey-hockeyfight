@@ -133,3 +133,18 @@ test('while paired poses are in flight, both skaters and both reflections track 
     assert.deepEqual(skater.stood.root, [x, x, x]);
   }
 });
+
+test('put somewhere new, he is not seen where he stood until his first pose from there', () => {
+  const r = man();
+  r.s.show(true);
+  r.s.pose({}, at(0)); r.answer();
+  assert.equal(r.s.group.visible, true);
+  r.s.pose({}, at(7));
+  assert.equal(r.s.group.visible, false, 'not shown at center ice while he is posed at his place');
+  assert.equal(r.s.mirror.visible, false);
+  r.answer();
+  assert.equal(r.s.group.visible, true);
+  assert.equal(r.s.group.position.x, 7);
+  r.s.show(false);
+  assert.equal(r.s.group.visible, false);
+});
