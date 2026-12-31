@@ -5,6 +5,8 @@
  *
  * The engine paints on canvases and decodes images as a page does, so the two things it asks of a page are stood in for.
  */
+import { paintGem } from './crests.js';
+
 const canvas = () => new OffscreenCanvas(1, 1);
 globalThis.document = { createElement: canvas };
 globalThis.Image = function Image() {
@@ -17,6 +19,7 @@ globalThis.Image = function Image() {
   return c;
 };
 
+const { expressionOf } = await import('madness-engine/people/human/face');
 const GFX = await import('madness-engine/gfx');
 const { createHockeyPlayer } = await import('madness-engine/people/hockey');
 const { createReferee } = await import('madness-engine/people/referee');
@@ -25,6 +28,7 @@ const { alone, girthOf, part } = await import('./apart.js');
 
 let player = null, rival = null, stick = null, version = 0;
 const known = new Map(), sent = new Map(), spare = [];
+let mouth = null, expression = 'neutral';
 let ids = 0, layout = [], whole = null, girth = null;
 
 /** What a material is, as plain data; its pictures go once each. */
@@ -53,7 +57,10 @@ async function sync(op, more = {}) {
   const add = [], now = new Set();
   layout = [];
   const all = [];
-  player.group.traverse((o) => { if (o.isMesh && o.visible) all.push(o); });
+  player.group.traverse((o) => {
+    if (o.isMesh && o.name === 'mouth') mouth = o;
+    if (o.isMesh && (o.visible || o === mouth)) all.push(o);
+  });
   for (const mesh of all) {
     const on = stick && isIn(mesh, stick.group);
     // (A picture repainted is a new mesh as far as the page knows.)
@@ -63,8 +70,11 @@ async function sync(op, more = {}) {
       id = ids++;
       known.set(key, id);
       const g = mesh.geometry, read = (name) => g.getAttribute(name)?.array.slice() ?? null;
+      if (whole.crest === 'Gem' && /^(crest|decal [LR]|mask emblem)$/.test(mesh.name)) {
+        paintGem(mesh.material.map.image, player.colors);
+      }
       const mine = on ? relative(mesh, stick.group) : null;
-      add.push({ id, name: mesh.name, stick: Boolean(on), at: mine, castShadow: mesh.castShadow, receiveShadow: mesh.receiveShadow, renderOrder: mesh.renderOrder, material: await material(mesh.material), position: read('position'), normal: read('normal'), uv: read('uv'), index: g.index?.array.slice() ?? null });
+      add.push({ id, name: mesh.name, stick: Boolean(on), at: mine, castShadow: mesh.castShadow, receiveShadow: mesh.receiveShadow, renderOrder: mesh.renderOrder, material: await material(mesh.material), position: read('position'), normal: read('normal'), uv: read('uv'), color: read('color'), index: g.index?.array.slice() ?? null });
     }
     now.add(id);
     if (!on) layout.push(mesh);
@@ -182,9 +192,19 @@ const ENOUGH = Symbol('as far as the bones');
 
 /** What was last done to keep him out of things (apart.js), and when. */
 let was = null, then = 0;
+// The engine holds a face until it changes. Only change it on the way into a new expression.
+const emotions = {
+  squareoff: 'anger', clinch: 'strain', rocked: 'pain', checked: 'surprise', fall: 'pain', down: 'tired', getup: 'strain',
+  bow: 'pride', wave: 'smirk', dance: 'joy', win: 'joy', yell: 'rage',
+};
 async function pose({ state, freeze, root, bend, aim, down, clock, foe, pair, back }) {
   if (back) spare.push(back);
   if (freeze) player.freeze();
+  const next = emotions[state.clip] ?? 'neutral';
+  if (next !== expression) {
+    player.face(expressionOf(next, 0.8));
+    expression = next;
+  }
   place(player.group, root);
   player.group.updateMatrixWorld(true);
   const frame = player.group.children[0], asked = { ...state, ...(foe && aim && { foe: stand(foe) }) };
@@ -210,6 +230,8 @@ async function pose({ state, freeze, root, bend, aim, down, clock, foe, pair, ba
     }
     was = one.now;
   } });
+  // The engine only builds the teeth and tongue the first time the jaw opens.
+  if (!mouth && player.group.children[0].children.some((o) => o.name === 'mouth')) await sync('changed');
   let size = 0;
   for (const m of layout) size += m.geometry.getAttribute('position').array.length * 2;
   let out = spare.pop();
@@ -221,7 +243,7 @@ async function pose({ state, freeze, root, bend, aim, down, clock, foe, pair, ba
     for (const name of ['position', 'normal']) { const a = m.geometry.getAttribute(name).array; all.set(a, o); o += a.length; }
   }
   const body = player.group.children[0], held = player.stick;
-  postMessage({ op: 'posed', version, points: out, matrices: player.skeleton.matrices.slice(), root, pair: pair?.turn ?? 0, body: [body.position.y, body.scale.x], stick: held && held.group.visible ? held.group.matrix.elements.slice() : null }, [out]);
+  postMessage({ op: 'posed', version, mouth: !!mouth?.visible, points: out, matrices: player.skeleton.matrices.slice(), root, pair: pair?.turn ?? 0, body: [body.position.y, body.scale.x], stick: held && held.group.visible ? held.group.matrix.elements.slice() : null }, [out]);
 }
 
 /** As he was built, gloves and stick and all: for the next fight. */

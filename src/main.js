@@ -22,7 +22,7 @@ import { createBrain } from './ai.js';
 import { NONE, createFighter } from './fighter.js';
 import { createFx } from './fx.js';
 import { PERIODS, createHud } from './hud.js';
-import { dress } from './light.js';
+import { dress, setPicture } from './light.js';
 import { createMatch } from './match.js';
 import { FINISHERS, finisherById } from './moves.js';
 import { createReferee } from './referee.js';
@@ -107,7 +107,8 @@ const game = {
   label(action, player = 'p1') { if (vs?.two) return (player === 'p2' ? vs.two : vs.one).label(action); return (touch && !livePads().length && document.querySelector(`#touch [data-press="${action}"], #touch [data-hold="${action}"]`)?.textContent) || p1.label(action); },
   applySettings() {
     const s = save.settings, g = graphics();
-    sound.setVolume('music', s.music); sound.setVolume('sfx', s.sfx);
+    setPicture(stage.renderer, s.graphics);
+    sound.setVolume('music', s.music); sound.setVolume('sfx', s.sfx); sound.announcer.setVolume(s.announcer);
     fx.blood(s.blood); rink.reflect(g.mirror);
     const ratio = params.has('lowres') ? 1 : Math.min(globalThis.devicePixelRatio || 1, g.pixelRatio);
     if (stage.renderer.getPixelRatio() !== ratio) stage.renderer.setPixelRatio(ratio);
@@ -196,6 +197,7 @@ function nextMan() {
 let fight = null, paused = false, order = 0;
 /** `keep`: the ice stays as they left it. */
 function leaveFight(keep = false) {
+  sound.announcer.stop();
   order++;
   if (fight) { unlink(...fight.bodies.map((b) => b.skater)); for (const b of fight.bodies) { b.done(); roster.release(b.entry); } roster.hideReferee(); }
   fight = null; paused = false; stage.shake = 0;
@@ -212,7 +214,7 @@ async function startFight(cfg) {
   hud.setup([A, B], rounds, cfg.mode === 'versus' ? ['Player one', 'Player two'] : []);
   hud.show(true); hud.film(true); hud.tale(true);
   lacing.classList.add('on');
-  barn.benches(TEAM_COLORS[A.from], A.from === B.from ? '#8b939c' : TEAM_COLORS[B.from]);
+  barn.benches(A.from, B.from);
   barn.ribbon(`${A.short.toUpperCase()} VS ${B.short.toUpperCase()}`);
   waiting = { t: 0 };
   let entries;
@@ -264,11 +266,12 @@ const HITS = ['Bam', 'Pow', 'Oof', 'Crack'];
 
 function onEvent(name, d) {
   if (!fight) return;
+  sound.announcer.event(name, d);
   const { match: m, fighters, bodies, cfg } = fight, ref = fight.referee;
   if (d?.a && d?.b) bodyOf(d.b).blow = way(d.a, d.b);
   switch (name) {
     case 'intro': hud.film(true); hud.tale(true); if (cfg.stage && cfg.mode === 'season') hud.banner(cfg.stage, { time: 1.6 }); barn.pop(0.2); break;
-    case 'gloves': bodyOf(d).skater.drop(); hud.tale(false); sound.gear(); later(0.35, () => sound.gear(0.8)); if (d === fighters[0]) { sound.stick(); sound.roar(); barn.pop(0.6); } break;
+    case 'gloves': bodyOf(d).skater.drop(); hud.tale(false); sound.gear(1, d); later(0.35, () => sound.gear(0.8, d)); if (d === fighters[0]) { sound.stick(d); sound.roar(); barn.pop(0.6); } break;
     case 'ready':
       hud.film(false); hud.tale(false);
       hud.banner(cfg.mode === 'bench' ? (run.down ? 'Next!' : 'Clear the bench') : d.last ? 'Last period' : `${PERIODS[d.round - 1] ?? 'Overtime'}${d.round < 4 ? ' period' : ''}`, { time: 1.2 });
@@ -276,13 +279,13 @@ function onEvent(name, d) {
       sound.riff('period');
       break;
     case 'fight': hud.banner('Fight!', { tone: 'red', time: 0.8 }); sound.whistle(); break;
-    case 'swing': sound.swing(d.move?.def.heavy); break;
-    case 'reach': sound.swing(false); break;
+    case 'swing': sound.swing(d.move?.def.heavy, d); break;
+    case 'reach': sound.swing(false, d); break;
     case 'charge': sound.stop(0.7); fx.spray(d.x, d.z, -d.vx * 0.4, -d.vz * 0.4, 0.6); break;
     case 'dodge': case 'burst': case 'run': sound.stop(0.45); fx.spray(d.x, d.z, -d.vx * 0.3, -d.vz * 0.3, 0.45); break;
     case 'stop': sound.stop(1); fx.spray(d.x + d.vx * 0.05, d.z + d.vz * 0.05, d.vx * 0.55, d.vz * 0.55, Math.min(1.2, Math.hypot(d.vx, d.vz) / 6)); break;
     case 'hit': {
-      sound.punch(d.heavy || d.amount > 9);
+      sound.punch(d.heavy || d.amount > 9, d.b);
       fight.hitstop = d.heavy ? 0.11 : d.art ? 0.045 : 0.04;
       shake(d.heavy ? 0.1 : 0.03);
       if (d.counter) pop(d.b, 'Beat him to it', '#ffd23a'); else if (d.heavy) pop(d.b, `${HITS[Math.floor(Math.random() * HITS.length)]}!`, '#ffffff');
@@ -291,8 +294,8 @@ function onEvent(name, d) {
       break;
     }
     case 'blood': cutOpen(d.a, d.b, d.much); break;
-    case 'helmet': bodyOf(d.b).skater.helmet(); if (d.a === fighters[0]) fight.tally.helmets++; pop(d.b, 'Lid’s off!', '#ffd23a'); later(0.55, () => sound.gear(1.2)); barn.pop(0.4); break;
-    case 'block': sound.block(); fight.hitstop = 0.025; break;
+    case 'helmet': bodyOf(d.b).skater.helmet(); if (d.a === fighters[0]) fight.tally.helmets++; pop(d.b, 'Lid’s off!', '#ffd23a'); later(0.55, () => sound.gear(1.2, d.b)); barn.pop(0.4); break;
+    case 'block': sound.block(d.b); fight.hitstop = 0.025; break;
     case 'open': pop(d.b, 'Out of gas', '#8fd6ff'); break;
     case 'slip': sound.slip(); fight.hitstop = 0.06; pop(d.b, 'Slipped it', '#8fd6ff'); barn.pop(0.12); rumble(d.b, 0.1, 0.6, 100); break;
     case 'miss': if (d.b.state === 'dodge') pop(d.b, 'Whiff', '#aebccb'); break;
@@ -300,7 +303,7 @@ function onEvent(name, d) {
     case 'shove': sound.grab(); fx.spray(d.b.x, d.b.z, d.b.vx * 0.4, d.b.vz * 0.4, 0.4); break;
     case 'check': case 'slam': case 'boards': {
       const boards = d.board || name !== 'check';
-      if (boards) sound.boards(1); else sound.body();
+      if (boards) sound.boards(1, d.b); else sound.body();
       fight.hitstop = 0.09; shake(boards ? 0.16 : 0.11);
       fx.spray(d.b.x, d.b.z, d.b.vx * 0.5, d.b.vz * 0.5, 0.8);
       if (boards) { barn.ribbon('INTO THE BOARDS!'); pop(d.b, 'Into the boards', '#ffd23a'); } else pop(d.b, d.a.def.hip ? 'Low bridge' : 'Body check', '#ffffff');
@@ -309,14 +312,15 @@ function onEvent(name, d) {
       rumble(d.b, 1, 0.8, 300);
       break;
     }
-    case 'bump': sound.boards(0.35); break;
+    case 'bump': sound.boards(0.35, d.b); break;
     case 'throw': sound.rip(); sound.grab(); break;
     case 'down': later(0.4 / Math.max(0.3, m.scale), () => { sound.fall(); fx.spray(d.b.x, d.b.z, d.b.vx * 0.3, d.b.vz * 0.3, 0.7); }); pop(d.b, d.thrown ? 'Takedown' : 'Down he goes', '#ffffff'); barn.pop(0.5); sound.roar(); shake(0.08); break;
     case 'ready100': sound.ready(); if (human(sideOf(d))) pop(d, 'They want it', '#ffd23a'); break;
     case 'frenzy': pop(d, 'The Frenzy', '#ffd23a'); barn.pop(0.8); barn.ribbon('THE FRENZY!'); sound.roar(); sound.riff('rally'); break;
     case 'taunt': sound.taunt(); barn.pop(0.35); break;
     case 'ko':
-      sound.punch(true); sound.horn(); sound.roar(); fight.hitstop = 0.16; shake(0.18); barn.pop(1); barn.ribbon('GOODNIGHT!');
+      sound.audio.duck({ to: 0.42, hold: 0.25, back: 0.75 });
+      sound.punch(true, d.b); sound.horn(); sound.roar(); fight.hitstop = 0.16; shake(0.18); barn.pop(1); barn.ribbon('GOODNIGHT!');
       cutOpen(d.a, d.b, 1); rumble(d.b, 1, 1, 500);
       later(1.1, () => { if (d.b.downed) { sound.fall(); if (save.settings.blood) fx.pool(...headAt(d.b)); } });
       break;
@@ -329,7 +333,7 @@ function onEvent(name, d) {
     case 'finisher': hud.prompt(null); hud.film(true); hud.banner(esc(d.finisher.name), { tone: 'gold', time: 1.7 }); sound.heat(1); barn.pop(0.6); break;
     case 'mercy': sound.boo(); break;
     case 'finisherHit': {
-      sound.punch(true); fight.hitstop = d.last ? 0.2 : 0.06; shake(d.last ? 0.2 : 0.08);
+      sound.punch(true, d.b); fight.hitstop = d.last ? 0.2 : 0.06; shake(d.last ? 0.2 : 0.08);
       if (['check', 'hipcheck'].includes(d.move)) sound.body(); if (d.move === 'takedown') sound.rip();
       cutOpen(d.a, d.b, d.last ? 1 : 0.6);
       if (d.last) { m.slow = 1.3; sound.horn(3); sound.roar(); barn.pop(1); fx.spray(d.b.x, d.b.z, d.b.vx * 0.5, d.b.vz * 0.5, 1); if (d.finisher.teeth) { fx.tooth(bodyOf(d.b).head(v3), way(d.a, d.b)); sound.tooth(); } later(1.7, () => { sound.fall(); if (save.settings.blood) fx.pool(...headAt(d.b)); }); }
@@ -415,6 +419,7 @@ function show(o) { hud.show(false); const s = S.resultsScreen(game, o); open(s);
 function pause() {
   if (!fight || fight.over || paused) return;
   paused = true;
+  sound.announcer.stop();
   sound.heat(0.1);
   const resume = () => { paused = false; open(null); };
   open(S.pauseScreen(game, { onResume: resume, onRestart: run ? null : () => startFight(fight.cfg), onQuit: () => game.mainMenu() }));
@@ -451,8 +456,9 @@ function step(dt) {
   else { front.update(dt); fx.update(dt); sound.crowd(0.16); barn.excite(0.18); }
   rink.look(stage.view.pitch);
   stage.look();
+  sound.audio.listen(stage.camera, dt);
   rink.watch(stage.camera.position);
-  barn.update(dt, stage.camera.position);
+  barn.update(dt, stage.camera.position, stage.camera);
   stage.shake *= Math.exp(-dt * 13);
   perf.ms += (performance.now() - p0 - perf.ms) * 0.05;
 }
@@ -462,11 +468,14 @@ function stepFight(dt, took) {
   if (!took && !paused && ['pause', 'moves'].some((k) => p1.has(k) || vs?.one?.has(k) || vs?.two?.has(k))) { pause(); return; }
   if (p1.has('home')) cam.reset();
   if (!paused) {
-    let scale = 1;
-    if (fight.hitstop > 0) { fight.hitstop -= dt; scale = 0.05; }
-    const told = sides.map((s, i) => (fight.over ? NONE : s.control === 'p1' ? (vs?.one ?? p1).intent() : s.control === 'p2' ? vs?.two?.intent() ?? NONE : s.brain(dt * scale * m.scale, fighters[1 - i], m)));
-    const g = m.update(dt * scale, told);
+    // Only freeze the part of this frame that the impact actually covers.
+    const stopped = Math.min(dt, fight.hitstop);
+    fight.hitstop -= stopped;
+    const elapsed = dt - stopped * 0.95;
+    const told = sides.map((s, i) => (fight.over ? NONE : s.control === 'p1' ? (vs?.one ?? p1).intent() : s.control === 'p2' ? vs?.two?.intent() ?? NONE : s.brain(elapsed * m.scale, fighters[1 - i], m)));
+    const g = m.update(elapsed, told);
     if (!fight) return;
+    sound.announcer.update(m);
     for (const d of [...fight.due]) if ((d.s -= dt) <= 0) { fight.due.splice(fight.due.indexOf(d), 1); d.f(); }
     // Within reach of each other they are posed as one, so nothing of either is in the other.
     const pair = Math.hypot(fighters[0].x - fighters[1].x, fighters[0].z - fighters[1].z) < 2.6 ? pairOf() : null;
@@ -513,11 +522,10 @@ sound.music('menu');
 open(S.titleScreen(game));
 {
   const pace = createPace();
-  let last = null;
+  document.addEventListener('visibilitychange', pace.reset);
   stage.renderer.setAnimationLoop((now) => {
     if (!pace.due(now)) return;
-    const dt = last === null ? 0 : Math.min(0.1, Math.max(0, (now - last) / 1000));
-    last = now;
+    const dt = pace.delta(now);
     if (globalThis.hockeyfight?.held) return;
     step(dt);
     stage.render();

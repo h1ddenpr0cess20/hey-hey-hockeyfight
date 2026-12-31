@@ -77,3 +77,59 @@ test('put somewhere else, he stays as he was till he has a pose from there', () 
   a.answer();
   assert.equal(a.s.group.position.x, 7.6);
 });
+
+test('the skater and reflection share vertex colors and follow the jaw together', async () => {
+  const s = createSkater(GFX, {}), worker = made.at(-1);
+  const color = new Float32Array([0.7, 0.4, 0.1, 0.6, 0.3, 0.2, 0.1, 0.1, 0.1]);
+  const mouth = {
+    id: 1, name: 'mouth', position: new Float32Array(9), normal: new Float32Array(9), color,
+    material: { id: 1, type: 'MeshStandardMaterial', set: { vertexColors: true } }, renderOrder: 0,
+  };
+  worker.onmessage({ data: { op: 'built', version: 1, skeleton: { pivots: [] }, add: [mouth], order: [1], remove: [] } });
+  await s.ready;
+  for (const open of [true, false, true]) {
+    worker.onmessage({ data: { op: 'posed', version: 1, points: new ArrayBuffer(18 * 4), root: at(0), body: [0, 1], mouth: open } });
+    for (const group of [s.group, s.mirror]) {
+      const mesh = group.getObjectByName('mouth');
+      assert.equal(mesh.visible, open);
+      assert.equal(mesh.geometry.getAttribute('color').itemSize, 3);
+      assert.deepEqual(mesh.geometry.getAttribute('color').array, color);
+    }
+  }
+  s.dispose();
+});
+
+test('a practice sweater changes colors without losing the custom crest', async () => {
+  const { createRoster } = await import('../src/roster.js');
+  const { castById, PRACTICE } = await import('../src/cast.js');
+  const roster = createRoster(GFX, new GFX.Group());
+  for (const practice of [true, false]) {
+    const pending = roster.get(castById('rivers'), practice), worker = made.at(-1);
+    worker.onmessage({ data: { op: 'awake' } });
+    const build = worker.asked.at(-1);
+    assert.equal(build.crest, 'Gem');
+    assert.equal(build.design.colors.Jersey === PRACTICE.Jersey, practice);
+    assert.equal(build.design.number, 38);
+    worker.onmessage({ data: { op: 'built', version: 1, add: [], order: [], remove: [] } });
+    roster.release(await pending);
+  }
+});
+
+test('while paired poses are in flight, both skaters and both reflections track the latest turn', () => {
+  const a = man(), b = man();
+  link(a.s, b.s);
+  const frame = (x) => {
+    const pair = pairOf();
+    a.s.pose({}, [x, x, x], { pair });
+    b.s.pose({}, [-x, -x, -x], { pair, first: false });
+  };
+  frame(0.1); a.answer(); b.answer();
+  frame(0.2); a.answer();
+  frame(0.3); frame(0.4); b.answer();
+  for (const [skater, x] of [[a.s, 0.4], [b.s, -0.4]]) {
+    for (const g of [skater.group, skater.mirror]) {
+      assert.deepEqual([g.position.x, g.position.z, g.rotation.y], [x, x, x]);
+    }
+    assert.deepEqual(skater.stood.root, [x, x, x]);
+  }
+});

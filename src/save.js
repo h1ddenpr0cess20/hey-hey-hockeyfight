@@ -26,7 +26,7 @@ export function freshSave() {
   return {
     minutes: 0, finishers: FINISHERS.filter((f) => !f.cost).map((f) => f.id), finisher: 'lights', fighter: 'brannigan',
     titles: 0, champions: [], best: 0, record: { wins: 0, losses: 0, finishers: 0, helmets: 0 },
-    settings: { difficulty: 'veteran', rounds: 2, time: 60, music: 0.55, sfx: 0.9, blood: true, shake: true, referee: true, graphics: 'medium' },
+    settings: { difficulty: 'veteran', rounds: 2, time: 60, music: 0.55, sfx: 0.9, announcer: 0.8, blood: true, shake: true, referee: true, graphics: 'medium' },
   };
 }
 
@@ -50,7 +50,7 @@ export function checkSave(raw) {
   if (!Object.hasOwn(GRAPHICS, s.graphics)) s.graphics = base.settings.graphics;
   if (!TIMES.includes(s.time)) s.time = base.settings.time;
   s.rounds = Math.min(3, Math.max(1, Math.round(s.rounds) || 2));
-  for (const k of ['music', 'sfx']) s[k] = Number.isFinite(s[k]) ? Math.min(1, Math.max(0, s[k])) : base.settings[k];
+  for (const k of ['music', 'sfx', 'announcer']) s[k] = Number.isFinite(s[k]) ? Math.min(1, Math.max(0, s[k])) : base.settings[k];
   return out;
 }
 export const loadSave = () => checkSave(slot.read());

@@ -14,7 +14,7 @@ const HELMET = /^(shell|chin|ear |visor|cage|face|screws|decal|emblem|helmet|num
 export const ICE_ORDER = -50;
 
 let turns = 0;
-export function createSkater(GFX, { who = 'player', design = {}, twig = null }) {
+export function createSkater(GFX, { who = 'player', design = {}, crest = null, twig = null }) {
   const worker = new Worker(new URL('./skater.worker.js', import.meta.url), { type: 'module' });
   const group = new GFX.Group(), body = new GFX.Group(), mirror = new GFX.Group(), under = new GFX.Group(), wood = new GFX.Group(), glint = new GFX.Group();
   group.add(body); mirror.add(under); body.add(wood); under.add(glint);
@@ -69,7 +69,7 @@ export function createSkater(GFX, { who = 'player', design = {}, twig = null }) 
     }
     for (const a of add) {
       const g = new GFX.BufferGeometry();
-      for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) if (a[name]) g.setAttribute(name, new GFX.BufferAttribute(a[name], size));
+      for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) if (a[name]) g.setAttribute(name, new GFX.BufferAttribute(a[name], size));
       if (a.index) g.setIndex(new GFX.BufferAttribute(a.index, 1));
       g.boundingSphere = new GFX.Sphere(new GFX.Vector3(0, 1, 0), 3);
       const look = material(a.material), mesh = new GFX.Mesh(g, look), twin = new GFX.Mesh(g, look);
@@ -158,7 +158,8 @@ export function createSkater(GFX, { who = 'player', design = {}, twig = null }) 
     if (d.version === version) {
       const all = new Float32Array(d.points);
       let o = 0;
-      for (const { mesh } of order) {
+      for (const { mesh, twin } of order) {
+        if (mesh.name === 'mouth') mesh.visible = twin.visible = d.mouth;
         for (const name of ['position', 'normal']) {
           const a = mesh.geometry.getAttribute(name), n = a.count * 3;
           a.array = all.subarray(o, o + n);
@@ -189,7 +190,7 @@ export function createSkater(GFX, { who = 'player', design = {}, twig = null }) 
   }
 
   worker.onmessage = ({ data }) => {
-    if (data.op === 'awake') worker.postMessage({ op: 'build', who, design, twig });
+    if (data.op === 'awake') worker.postMessage({ op: 'build', who, design, crest, twig });
     else if (data.op === 'built') { ({ face } = data); Object.assign(api, { skeleton: data.skeleton, height: data.height, girth: data.girth, clips: data.clips }); change(data); busy = false; settle(api); }
     else if (data.op === 'changed') change(data);
     else if (data.op === 'posed') posed(data);
