@@ -73,8 +73,8 @@ export function createSound(settings) {
       burst({ length: heavy ? rand(0.018, 0.026) : rand(0.012, 0.018), type: 'bandpass', freq: rand(1500, 2600), q: rand(0.6, 0.9), gain: (heavy ? 0.3 : 0.24) * k });
       burst({ at: rand(0.002, 0.006), length: 0.01, type: 'highpass', freq: rand(3500, 5000), gain: (heavy ? 0.1 : 0.07) * k });
       // The thud: muffled, with no pitch to it. A heavy one goes deeper and lasts longer.
-      burst({ at: 0.003, length: heavy ? rand(0.11, 0.15) : rand(0.07, 0.1), type: 'lowpass', freq: heavy ? rand(320, 420) : rand(450, 600), q: 0.5, gain: (heavy ? 1.5 : 1.1) * k, sweep: heavy ? 140 : 220 });
-      burst({ at: 0.005, length: heavy ? rand(0.09, 0.12) : rand(0.05, 0.07), type: 'lowpass', freq: heavy ? rand(160, 210) : rand(220, 280), q: 0.4, gain: (heavy ? 2.4 : 1.2) * k });
+      burst({ at: 0.003, length: heavy ? rand(0.16, 0.2) : rand(0.1, 0.13), type: 'lowpass', freq: heavy ? rand(320, 420) : rand(450, 600), q: 0.5, gain: (heavy ? 1.5 : 1.1) * k, sweep: heavy ? 140 : 220 });
+      burst({ at: 0.005, length: heavy ? rand(0.13, 0.16) : rand(0.08, 0.1), type: 'lowpass', freq: heavy ? rand(160, 210) : rand(220, 280), q: 0.4, gain: (heavy ? 2.4 : 1.2) * k });
     },
     block(fighter) { hit('guard', fighter); tone({ freq: 120, to: 70, length: 0.09, type: 'sine', gain: 0.18 }); },
     slip() { burst({ length: 0.2, type: 'bandpass', freq: 1300, q: 1.6, gain: 0.26, sweep: 380 }); jingle([79, 86], { step: 0.05, type: 'triangle', length: 0.18, gain: 0.07 }); },
